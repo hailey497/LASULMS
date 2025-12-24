@@ -1,0 +1,146 @@
+!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>LASU LMS - Admin Login</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px}
+        .toast{background:#333;color:#fff;padding:14px 20px;border-radius:8px;min-width:300px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 12px rgba(0,0,0,.3);transform:translateX(120%);transition:transform .4s ease}
+        .toast.show{transform:translateX(0)}
+        .toast.success{background:#10b981}
+        .toast.error{background:#ef4444}
+        .toast-icon{font-size:20px;font-weight:bold}
+        .toast-close{margin-left:auto;cursor:pointer;font-size:20px;opacity:.8}
+        .toast-close:hover{opacity:1}
+    </style>
+</head>
+<body>
+    <main class="login-section">
+        <div class="login-container">
+            <h2>LASU LMS - Admin Login</h2>
+
+            <label for="adminEmail">Admin Email</label>
+            <input id="adminEmail" type="email" placeholder="admin@institution.edu" required>
+
+            <label for="ascCode">ASC Code</label>
+            <input id="ascCode" type="text" placeholder="e.g. ASC-1234" required>
+
+            <button id="loginBtn" type="button" class="btn">Sign In</button>
+
+            <p class="signup-text" style="margin-top:12px;color:#666;font-size:0.95rem;"> ASC Codes are provisioned by the system administrator.</p>
+            <p class="signup-text"><a href="homepage.html">Back to Home</a></p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="toast.js"></script>
+    <script>
+        console.log('adminlogin script loaded');
+
+        // THIS IS THE ONLY CORRECT KEY — DO NOT CHANGE EVEN ONE CHARACTER
+        const supabaseClient = window.supabase.createClient(
+            'https://mpqzzmekoptauosqkekj.supabase.co',
+            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA'
+        );
+
+        function toast(msg, type='error'){
+            try { if (window.showToast) return window.showToast(msg, type); } catch(e){}
+            const t = document.createElement('div');
+            t.className = `toast ${type} show`;
+            t.innerHTML = `<div class="toast-icon">${type==='success'?'Checkmark':'Exclamation'}</div><div>${msg}</div><div class="toast-close">x</div>`;
+            document.body.appendChild(t);
+            t.querySelector('.toast-close').onclick = () => t.remove();
+            setTimeout(() => t.remove(), 5000);
+        }
+
+        // Attach click handler with defensive logging
+        (function attachLoginHandler(){
+            const btn = document.getElementById('loginBtn');
+            if (!btn) { console.error('loginBtn not found'); return; }
+            try {
+                btn.addEventListener('click', async (ev) => {
+                    console.log('loginBtn clicked');
+                    const emailEl = document.getElementById('adminEmail');
+                    const passEl = document.getElementById('ascCode');
+                    const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+                    const password = passEl ? passEl.value.trim() : '';
+
+                    if (!email || !password) {
+                        toast('Fill both fields', 'error');
+                        return;
+                    }
+
+                    btn.textContent = 'Signing in...';
+                    try {
+                        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+                        // If signIn failed or returned no user, attempt DB-only ASC-code fallback
+                        if (error || !(data && data.user)) {
+                            console.warn('signInWithPassword failed or returned no user', error);
+                            try {
+                                const { data: adminFromDb, error: dbErr } = await supabaseClient.from('admins').select('*').eq('email', email).single();
+                                if (!dbErr && adminFromDb) {
+                                    const provided = (password || '').toString().toUpperCase();
+                                    const keys = ['asc_code','staffCode','staffcode','admincode','code'];
+                                    let ok = false;
+                                    for (let k of keys) {
+                                        try { if (adminFromDb[k] && adminFromDb[k].toString().toUpperCase() === provided) { ok = true; break; } } catch(e){}
+                                    }
+                                    if (ok) {
+                                        // DB fallback success — create local session and redirect
+                                        const name = (adminFromDb.firstname || '') + ' ' + (adminFromDb.surname || '');
+                                        const sessionUser = { role: 'admin', name: name.trim(), email: email, username: email, admin_id: adminFromDb.id };
+                                        if (adminFromDb.avatar_url) sessionUser.photo = adminFromDb.avatar_url;
+                                        localStorage.setItem('lms_user', JSON.stringify(sessionUser));
+                                        localStorage.setItem('admin_id', String(adminFromDb.id));
+                                        toast('Welcome Admin! (DB login)', 'success');
+                                        setTimeout(() => location.href = 'adminDashboard.html', 800);
+                                        return;
+                                    }
+                                }
+                            } catch (fbErr) {
+                                console.error('DB fallback error', fbErr);
+                            }
+
+                            // fallback failed — show original invalid message
+                            toast('Invalid login: ' + (error && error.message ? error.message : 'Invalid credentials'), 'error');
+                            btn.textContent = 'Sign In';
+                            return;
+                        }
+
+                        const user = data && data.user ? data.user : null;
+
+                        // Check admin entry
+                        const { data: admin, error: adminError } = await supabaseClient.from('admins').select('*').eq('auth_id', user.id).single();
+                        if (adminError || !admin) {
+                            console.warn('Admin lookup failed or not found', adminError);
+                            toast('Not authorized', 'error');
+                            await supabaseClient.auth.signOut();
+                            btn.textContent = 'Sign In';
+                            return;
+                        }
+
+                        const name = (admin.firstname || '') + ' ' + (admin.surname || '');
+                        const sessionUser = { role: 'admin', name: name.trim(), email: email, username: email, admin_id: admin.id };
+                        if (admin.avatar_url) sessionUser.photo = admin.avatar_url;
+                        localStorage.setItem('lms_user', JSON.stringify(sessionUser));
+                        localStorage.setItem('admin_id', String(admin.id));
+
+                        toast('Welcome Admin!', 'success');
+                        setTimeout(() => location.href = 'adminDashboard.html', 800);
+                    } catch (err) {
+                        console.error('Login handler error', err);
+                        toast('Login error: ' + (err.message || JSON.stringify(err)), 'error');
+                        btn.textContent = 'Sign In';
+                    }
+                });
+                console.log('login handler attached');
+            } catch (attachErr) {
+                console.error('Failed to attach login handler', attachErr);
+            }
+        })();
+    </script>
+</body>
+</html>this is the code update for me

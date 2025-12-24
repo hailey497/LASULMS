@@ -1,0 +1,262 @@
+<<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Course Materials — Choose Admin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <div id="profileSection" class="profile" aria-hidden="true"></div>
+      <h1 class="brand">Course Materials</h1>
+      <div id="headerMenu" class="header-menu"></div>
+    </div>
+  </header>
+
+  <main class="container dashboard-layout">
+    <aside class="sidebar" aria-label="Primary">
+      <nav class="sidebar-nav">
+        <ul>
+          <li><a href="dashboard.html">Back to Dashboard</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <section class="dashboard-main">
+      <h2>Choose an Instructor</h2>
+      <p>Select your level/year and an instructor to view their materials.</p>
+
+      <!-- Level Selection -->
+      <div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;">
+        <label style="display:block;margin-bottom:8px;font-weight:600;">Select Your Level/Year:</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="levelBtn100" class="level-btn" data-level="100" style="padding:8px 16px;background:#e6f0ff;color:#1e40af;border:2px solid #1e40af;border-radius:6px;cursor:pointer;font-weight:600;">100 Level</button>
+          <button id="levelBtn200" class="level-btn" data-level="200" style="padding:8px 16px;background:#f0fdf4;color:#16a34a;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">200 Level</button>
+          <button id="levelBtn300" class="level-btn" data-level="300" style="padding:8px 16px;background:#fef3c7;color:#92400e;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">300 Level</button>
+          <button id="levelBtn400" class="level-btn" data-level="400" style="padding:8px 16px;background:#fecaca;color:#dc2626;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">400 Level</button>
+          <button id="levelBtn500" class="level-btn" data-level="500" style="padding:8px 16px;background:#f3e8ff;color:#a855f7;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">500 Level</button>
+        </div>
+      </div>
+
+      <!-- Department Selection -->
+      <div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;">
+        <label style="display:block;margin-bottom:8px;font-weight:600;">Select Department (optional):</label>
+        <select id="materialDeptFilter" style="padding:8px 12px;border:2px solid #d1d5db;border-radius:6px;font-size:0.95rem;cursor:pointer;width:100%;max-width:300px;">
+          <option value="">-- All Departments --</option>
+          <option value="CS">Computer Science</option>
+          <option value="ENG">Engineering</option>
+          <option value="BUS">Business</option>
+          <option value="SCI">Science</option>
+        </select>
+      </div>
+
+      <!-- Course Selection -->
+      <div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;display:none;" id="courseSelectionDiv">
+        <label style="display:block;margin-bottom:8px;font-weight:600;">Select a Course:</label>
+        <select id="courseSelect" style="padding:8px 12px;border:2px solid #d1d5db;border-radius:6px;font-size:0.95rem;cursor:pointer;width:100%;max-width:300px;">
+          <option value="">-- Choose a course --</option>
+        </select>
+      </div>
+
+      <div id="adminsList" class="courses-grid"></div>
+
+      <div id="materialsArea" style="margin-top:18px;"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    // require student to be logged in
+    window.lmsAuth && window.lmsAuth.requireAuth();
+    window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+
+    // seed materials from existing admins (non-destructive)
+    window.lmsApp && window.lmsApp.seedMaterials && window.lmsApp.seedMaterials();
+
+    let selectedLevel = null;
+    let selectedCourse = null;
+    let selectedDept = null;
+
+    // wire level buttons
+    document.querySelectorAll('.level-btn').forEach(btn => {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.level-btn').forEach(b => b.style.borderColor = '#e5e7eb');
+        this.style.borderColor = this.getAttribute('data-level') === '100' ? '#1e40af' : 
+                                 this.getAttribute('data-level') === '200' ? '#16a34a' :
+                                 this.getAttribute('data-level') === '300' ? '#92400e' : '#dc2626';
+        selectedLevel = this.getAttribute('data-level');
+        populateCourses();
+        renderAdmins();
+      });
+    });
+
+    // parse incoming query params to pre-select filters (adminEmail, level, courseId, dept)
+    (function applyQueryParams() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qAdmin = params.get('adminEmail');
+        const qLevel = params.get('level');
+        const qCourse = params.get('courseId');
+        const qDept = params.get('dept');
+        // apply level (highlight corresponding button)
+        if (qLevel) {
+          selectedLevel = qLevel;
+          // visually mark button border like click handler
+          document.querySelectorAll('.level-btn').forEach(b => b.style.borderColor = '#e5e7eb');
+          const match = document.querySelector(`.level-btn[data-level="${qLevel}"]`);
+          if (match) {
+            match.style.borderColor = qLevel === '100' ? '#1e40af' : (qLevel === '200' ? '#16a34a' : (qLevel === '300' ? '#92400e' : '#dc2626'));
+          }
+        }
+        // set department if provided
+        if (qDept) {
+          selectedDept = qDept;
+          const ds = document.getElementById('materialDeptFilter');
+          if (ds) ds.value = qDept;
+        }
+        // populate courses first so we can select course if provided
+        populateCourses();
+        if (qCourse) {
+          selectedCourse = qCourse;
+          const cs = document.getElementById('courseSelect');
+          if (cs) cs.value = qCourse;
+        }
+        // if admin specified, ensure admins are rendered and open materials for that admin
+        renderAdmins();
+        if (qAdmin) {
+          // give a tiny delay so UI elements are ready
+          setTimeout(() => showMaterialsForAdmin(qAdmin), 80);
+        }
+      } catch (e) { /* ignore */ }
+    })();
+
+    function populateCourses() {
+      const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+      const select = document.getElementById('courseSelect');
+      const div = document.getElementById('courseSelectionDiv');
+      select.innerHTML = '<option value="">-- Choose a course --</option>';
+      if (courses && courses.length) {
+        courses.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.title;
+          select.appendChild(opt);
+        });
+        div.style.display = 'block';
+        select.addEventListener('change', function () {
+          selectedCourse = this.value;
+          renderAdmins();
+        });
+      } else {
+        div.style.display = 'none';
+      }
+    }
+
+    function renderAdmins() {
+      const container = document.getElementById('adminsList');
+      container.innerHTML = '';
+      if (!selectedLevel) {
+        container.innerHTML = '<p style="color:#999;">Please select a level/year above to view materials.</p>';
+        return;
+      }
+      const admins = window.lmsApp.getAdmins();
+      if (!admins || !admins.length) {
+        container.innerHTML = '<p>No instructors found.</p>';
+        return;
+      }
+      // show all admins matching the selected level
+      admins.forEach(a => {
+        const card = document.createElement('div');
+        card.className = 'course-card';
+        const name = a.name || ((a.firstname || '') + ' ' + (a.surname || '')).trim() || a.email;
+        card.innerHTML = `
+          <h3>${name}</h3>
+          <p>${a.email}</p>
+          <div class="course-actions">
+            <button class="btn" data-email="${a.email}">View Materials</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      // wire buttons
+      container.querySelectorAll('button[data-email]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const email = this.getAttribute('data-email');
+          showMaterialsForAdmin(email);
+        });
+      });
+
+		// when department changes, re-render current admin materials (if level already selected)
+		const deptSelect = document.getElementById('materialDeptFilter');
+		if (deptSelect) {
+			deptSelect.addEventListener('change', function () {
+				selectedDept = this.value || null;
+				renderAdmins();
+			});
+		}
+    }
+
+    function showMaterialsForAdmin(email) {
+      const area = document.getElementById('materialsArea');
+      area.innerHTML = '<h3>Materials</h3>';
+      // gather materials for this admin and level (global materials)
+      let mats = (window.lmsApp.getMaterialsByAdminAndLevel ? window.lmsApp.getMaterialsByAdminAndLevel(email, selectedLevel) : (window.lmsApp.getMaterialsByAdmin ? window.lmsApp.getMaterialsByAdmin(email) : []));
+      // also gather per-course materials stored inside course objects owned by this admin
+      try {
+        const courses = (window.lmsApp && window.lmsApp.getCourses) ? window.lmsApp.getCourses() : [];
+        const ownedCourseMats = [];
+        (courses || []).forEach(c => {
+          if ((c.ownerEmail || '').toLowerCase() === (email || '').toLowerCase()) {
+            // if level is selected, ensure course.level matches (or skip if course has no level)
+            if (selectedLevel && c.level && String(c.level) !== String(selectedLevel)) return;
+            (c.materials || []).forEach(m => {
+              const copy = Object.assign({}, m);
+              copy.adminEmail = copy.adminEmail || email;
+              copy.adminName = copy.adminName || (c.ownerName || '');
+              copy.courseId = c.id;
+              ownedCourseMats.push(copy);
+            });
+          }
+        });
+        if (ownedCourseMats.length) mats = (mats || []).concat(ownedCourseMats);
+      } catch (e) { /* ignore */ }
+      if (selectedCourse) mats = mats.filter(m => m.courseId === selectedCourse);
+      if (selectedDept) mats = mats.filter(m => (m.department || '').toString() === selectedDept.toString());
+      // only images/videos
+      mats = (mats || []).filter(m => m && (m.type === 'image' || m.type === 'video' || (m.url && (m.url.match(/\.(jpg|jpeg|png|gif|mp4|webm)$/i)))));
+      if (!mats || !mats.length) {
+        area.innerHTML += '<p>No image/video materials uploaded by this instructor for the selected filters.</p>';
+        return;
+      }
+      const list = document.createElement('div');
+      list.className = 'courses-grid';
+      mats.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'course-card';
+        let mediaHtml = '';
+        const src = m.data || m.url || '';
+        if (m.type === 'video' || (src && src.match(/\.(mp4|webm)$/i))) {
+          mediaHtml = `<video controls style="width:100%;max-height:220px;border-radius:6px;"><source src="${src}"></video>`;
+        } else {
+          mediaHtml = `<img src="${src}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;">`;
+        }
+        div.innerHTML = `
+          <div style="margin-bottom:8px;">${mediaHtml}</div>
+          <h4 style="margin:0 0 6px;">${m.title || 'Untitled'}</h4>
+          <p style="margin:0 0 6px;color:#6b7280;font-size:0.9rem;">Uploaded by: ${m.adminName || m.adminEmail}</p>
+          <div class="course-actions">
+            ${m.courseId ? `<a class="btn" href="courseviewerpage.html?id=${m.courseId}" style="background:#0ea5e9;color:#fff;text-decoration:none;padding:8px;border-radius:6px;">Open Course</a>` : `<a class="btn" href="${m.url||'#'}" target="_blank" style="background:#64748b;color:#fff;text-decoration:none;padding:8px;border-radius:6px;">Open</a>`}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+      area.appendChild(list);
+    }
+
+    renderAdmins();
+  </script>
+</body>
+</html>

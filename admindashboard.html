@@ -1,0 +1,1068 @@
+```html
+!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>LAGOS STATE UNIVERSITY - Admin Dashboard</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAGOS STATE UNIVERSITY  </h1>
+				<div id="headerMenu" class="header-menu">
+					<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">☰</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="admindashboard.html">Admin Dashboard</a>
+						<a href="editprofileadmin.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="#" id="menuLogoutLink" class="logout-link">Logout</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li><a href="admindashboard.html">Admin Dashboard</a></li>
+						<li><a href="#" id="linkManageCourses">Manage Courses</a></li>
+						<li><a href="adminexams.html">Exam Management</a></li>
+						<li><a href="#" id="linkGrades">Grade Exams</a></li>
+						<li><a href="#" id="linkMessages">Messages</a></li>
+					</ul>
+				</nav>
+			</aside>
+
+			<section class="dashboard-main">
+								<h2>Admin Dashboard</h2>
+								<p id="welcomeBanner">Welcome to the Admin control panel.</p>
+								<script>
+									(function(){
+										const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+										const el = document.getElementById('welcomeBanner');
+										if (user) {
+											const name = user.name || ((user.firstname || '') + ' ' + (user.surname || '')).trim() || user.username || user.email || 'Admin';
+											const first = user.firstname || name.split(' ')[0] || '';
+											el.textContent = `Welcome, ${first} — ${name}`;
+										}
+									})();
+								</script>
+				<div id="adminContent" class="admin-content"></div>
+				<!-- Admin's quick courses view -->
+				<section id="myCoursesSection" style="margin-top:20px;">
+					<h3 style="margin:0 0 12px;color:#1f2937;">Your Courses</h3>
+					<div id="myCoursesList" style="display:grid;gap:12px;"></div>
+				</section>
+				<div id="adminStats" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;"></div>
+
+				<!-- Upcoming Exams Scheduled by Admin Section -->
+				<div id="upcomingExamsSection" style="margin-top:32px;">
+					<h3 style="color:#1f2937;margin-bottom:12px;">Upcoming Exams Scheduled</h3>
+					<div id="upcomingExamsArea" style="display:grid;gap:12px;"></div>
+				</div>
+			</section>
+		</main>
+
+		<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+		<script>
+			// Initialize Supabase client for pages that need remote profile picture loading
+			try {
+				if (!window.supabase) {
+					window.supabase = supabase.createClient('https://mpqzzmekoptauosqkekj.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA');
+				}
+			} catch(e) { console.warn('Supabase init failed', e); }
+		</script>
+		<script src="app.js"></script>
+		<script src="toast.js"></script>
+
+		
+		<script>
+			// Ensure admin is signed in
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			const user = window.lmsAuth && window.lmsAuth.currentUser();
+			if (!user || user.role !== 'admin') {
+				window.location.href = 'adminlogin.html';
+			}
+
+			// Initialize header profile area
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+			// Wire menu logout in header dropdown (top-right menu)
+			try {
+				const menuLogout = document.getElementById('menuLogoutLink');
+				if (menuLogout) {
+					menuLogout.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); if (window.lmsAuth && window.lmsAuth.logout) window.lmsAuth.logout(); });
+				}
+			} catch (e) {}
+
+			// Render admin stats: enrolled students, published exams, upcoming exam countdown
+			window.renderAdminStats = function (){
+				const statsRoot = document.getElementById('adminStats');
+				if (!statsRoot) return;
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+
+				// get courses owned by this admin
+				const courses = window.lmsApp && window.lmsApp.getCoursesByAdmin ? window.lmsApp.getCoursesByAdmin(adminEmail) : [];
+				// total enrolled across courses
+				let totalEnrolled = 0;
+				// collect exams for these courses
+				let allExams = [];
+				courses.forEach(c => {
+					const enrolled = window.lmsApp && window.lmsApp.getEnrolledStudents ? window.lmsApp.getEnrolledStudents(c.id) : [];
+					totalEnrolled += (enrolled && enrolled.length) ? enrolled.length : 0;
+					const exams = window.lmsApp && window.lmsApp.getExamsByCourse ? window.lmsApp.getExamsByCourse(c.id) : [];
+					if (exams && exams.length) {
+						// attach course info for display
+						exams.forEach(ex => allExams.push(Object.assign({}, ex, { courseName: c.title })));
+					}
+				});
+
+				// filter to only valid exams with valid startTimes
+				const publishedExams = allExams.filter(e => {
+					if (!e || !e.startTime) return false;
+					const d = new Date(e.startTime);
+					return !isNaN(d.getTime());
+				});
+
+				// choose next upcoming exam (earliest startTime > now)
+				const now = new Date();
+				const upcomingExams = publishedExams.filter(e => new Date(e.startTime) > now).sort((a,b)=> new Date(a.startTime) - new Date(b.startTime));
+				const nextExam = upcomingExams.length ? upcomingExams[0] : null;
+
+				// build html
+				statsRoot.innerHTML = '';
+				const card = (title, value, subtitle = '') => `<div style="background:#fff;padding:14px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);min-height:84px;"><div style="font-size:0.9rem;color:#6b7280;margin-bottom:6px;">${title}</div><div style="font-weight:700;font-size:1.4rem;color:#111827;">${value}</div>${subtitle ? `<div style=\"margin-top:6px;color:#475569;\">${subtitle}</div>` : ''}</div>`;
+
+				// total students
+				statsRoot.innerHTML += card('Students Enrolled (all your courses)', totalEnrolled);
+				// published exams count
+				statsRoot.innerHTML += card('Published Exams', publishedExams.length, publishedExams.length ? `${publishedExams.length} exam(s) scheduled across your courses` : 'No exams scheduled yet');
+				// next exam countdown card (with schedule button beside it)
+				(function renderCountdownCard(){
+					if (nextExam) {
+						const examStart = new Date(nextExam.startTime);
+						const subtitle = `Next: ${nextExam.name || nextExam.courseName || ''} — ${isNaN(examStart.getTime()) ? 'Unscheduled' : examStart.toLocaleString()}`;
+						const countdownHtml = `
+							<div style="background:#fff;padding:14px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);min-height:84px;">
+								<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+									<div style="font-size:0.9rem;color:#6b7280;">Next Exam Countdown</div>
+									<button id="scheduleExamSmallBtn" title="Schedule exam" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:700;">+</button>
+								</div>
+								<div style="font-weight:700;font-size:1.4rem;color:#111827;"><span id="nextExamTimer">Calculating...</span></div>
+								<div style="margin-top:6px;color:#475569;">${subtitle}</div>
+							</div>`;
+						statsRoot.innerHTML += countdownHtml;
+
+						try {
+							function updateTimer() {
+								const now = new Date();
+								const diff = new Date(nextExam.startTime) - now;
+								const timerEl = document.getElementById('nextExamTimer');
+								if (!timerEl) return;
+								if (isNaN(diff)) { timerEl.textContent = 'Invalid date'; return; }
+								if (diff <= 0) {
+									timerEl.textContent = 'Starting now';
+									clearInterval(window._nextExamTimerInterval);
+									return;
+								}
+								const days = Math.floor(diff / (1000*60*60*24));
+								const hours = Math.floor((diff % (1000*60*60*24)) / (1000*60*60));
+								const minutes = Math.floor((diff % (1000*60*60)) / (1000*60));
+								const seconds = Math.floor((diff % (1000*60)) / 1000);
+								timerEl.textContent = `${days}d ${hours}h ${minutes}m ${seconds}s`;
+							}
+							if (window._nextExamTimerInterval) clearInterval(window._nextExamTimerInterval);
+							updateTimer();
+							window._nextExamTimerInterval = setInterval(updateTimer, 1000);
+						} catch (e) { console.error(e); }
+					} else {
+						const noUpcomingHtml = `
+							<div style="background:#fff;padding:14px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);min-height:84px;">
+								<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+									<div style="font-size:0.9rem;color:#6b7280;">Next Exam Countdown</div>
+									<button id="scheduleExamSmallBtn" title="Schedule exam" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:700;">+</button>
+								</div>
+								<div style="font-weight:700;font-size:1.4rem;color:#111827;">No upcoming exams</div>
+								<div style="margin-top:6px;color:#475569;">Schedule an exam to see the countdown</div>
+							</div>`;
+						statsRoot.innerHTML += noUpcomingHtml;
+					}
+					// wire schedule small button
+					const smallBtn = document.getElementById('scheduleExamSmallBtn');
+					if (smallBtn) {
+						smallBtn.addEventListener('click', function () { showScheduleExamModal(); });
+					}
+				})();
+			};
+
+			// initial render
+			window.renderAdminStats();
+
+			// Render upcoming exams scheduled by this admin
+			window.renderUpcomingExams = function () {
+				const upcomingArea = document.getElementById('upcomingExamsArea');
+				if (!upcomingArea) return;
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+
+				// Get all courses
+				const allCourses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+				let allExams = [];
+
+				if (allCourses && allCourses.length) {
+					allCourses.forEach(course => {
+						const exams = window.lmsApp && window.lmsApp.getExamsByCourse && window.lmsApp.getExamsByCourse(course.id);
+						if (exams && exams.length) {
+							exams.forEach(exam => {
+								allExams.push(Object.assign({}, exam, { courseName: course.title, courseId: course.id }));
+							});
+						}
+					});
+				}
+
+				// Filter to only exams created by this admin and upcoming
+				const now = new Date();
+				const upcomingExams = allExams.filter(exam => {
+					if ((exam.adminEmail || '').toLowerCase() !== adminEmail) return false;
+					if (!exam.startTime) return false;
+					return new Date(exam.startTime) > now;
+				}).sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+				if (!upcomingExams || upcomingExams.length === 0) {
+					upcomingArea.innerHTML = '<div style="background:#fff;padding:16px;border-radius:8px;text-align:center;color:#999;">No upcoming exams scheduled.</div>';
+					return;
+				}
+
+				let html = '<div style="display:grid;gap:12px;">';
+				upcomingExams.slice(0, 5).forEach(exam => {
+					const startTime = new Date(exam.startTime);
+					const diff = startTime - now;
+					const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+					const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+					const enrolledCount = (exam.enrolledStudents && exam.enrolledStudents.length) || 0;
+
+					html += `
+						<div style="background:#fff;padding:14px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);border-left:4px solid #3b82f6;display:flex;justify-content:space-between;align-items:center;">
+							<div>
+								<div style="font-weight:700;color:#1f2937;">${exam.name}</div>
+								<div style="font-size:0.85rem;color:#666;margin-top:4px;">${exam.courseName} | Level ${exam.level} | ${exam.department}</div>
+								<div style="font-size:0.85rem;color:#999;margin-top:2px;">Starts: ${startTime.toLocaleString()}</div>
+								<div style="font-size:0.85rem;color:#999;margin-top:2px;">Students Enrolled: <strong>${enrolledCount}</strong></div>
+							</div>
+							<div style="text-align:right;">
+								<div style="font-size:1.1rem;font-weight:700;color:#2563eb;">${days}d ${hours}h</div>
+								<div style="font-size:0.8rem;color:#999;">until start</div>
+							</div>
+						</div>
+					`;
+				});
+				html += '</div>';
+
+				if (upcomingExams.length > 5) {
+					html += `<div style="margin-top:12px;text-align:center;"><a href="adminexams.html" style="color:#2563eb;text-decoration:none;font-weight:600;">View all exams →</a></div>`;
+				}
+
+				upcomingArea.innerHTML = html;
+			};
+
+			// Initial render
+			window.renderUpcomingExams();
+
+			// render manage exams list for this admin
+			window.renderManageExams = function () {
+				const root = document.getElementById('adminContent');
+				if (!root) return;
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+				const exams = window.lmsApp && window.lmsApp.getExamsByAdmin ? window.lmsApp.getExamsByAdmin(adminEmail) : [];
+				let html = `<div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Manage Exams</h3><button id="createExamBtnTop" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:8px 12px;cursor:pointer;">Schedule Exam</button></div>`;
+				if (!exams || !exams.length) {
+					html += `<div style="background:#fff;padding:12px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);">No exams scheduled yet.</div>`;
+				} else {
+					html += '<div style="display:grid;gap:8px;">';
+					exams.forEach(e => {
+						const s = e.startTime ? new Date(e.startTime).toLocaleString() : 'Unscheduled';
+						const en = e.endTime ? new Date(e.endTime).toLocaleString() : 'Unscheduled';
+						html += `
+							<div style="background:#fff;padding:12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 18px rgba(2,6,23,0.04);">
+								<div>
+									<div style="font-weight:700;">${e.name || 'Exam'}</div>
+									<div style="font-size:0.85rem;color:#6b7280;">${e.courseName || ''} — ${s} to ${en}</div>
+								</div>
+								<div style="display:flex;gap:8px;">
+									<a href="adminexams.html" style="display:inline-block;padding:8px 10px;background:#3b82f6;color:#fff;border-radius:6px;text-decoration:none;">Manage</a>
+								</div>
+							</div>`;
+					});
+					html += '</div>';
+				}
+				root.innerHTML = html;
+				const createTop = document.getElementById('createExamBtnTop');
+				if (createTop) createTop.addEventListener('click', showScheduleExamModal);
+						// Edit/Delete moved to the dedicated Exam Management page (`adminexams.html`)
+			};
+
+			function showEditExamModal(exam) {
+				if (!exam) return;
+				const existing = document.getElementById('scheduleExamOverlay');
+				if (existing) existing.remove();
+				const overlay = document.createElement('div');
+				overlay.id = 'scheduleExamOverlay';
+				overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10001;padding:20px;';
+				const modal = document.createElement('div');
+				modal.style.cssText = 'max-width:800px;width:100%;background:#fff;border-radius:8px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,0.2);max-height:90vh;overflow:auto;';
+				modal.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+						<h3 style="margin:0;">Edit Exam</h3>
+						<button id="closeScheduleExam" style="background:#f3f4f6;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;">Close</button>
+					</div>
+					<div style="display:grid;gap:10px;">
+						<label>Exam Name</label>
+						<input id="examNameInput" type="text" value="${(exam.name||'')}" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Exam Type</label>
+						<select id="examTypeSelect" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="subjective" ${exam.type === 'subjective' ? 'selected' : ''}>Subjective (Manual Grading)</option>
+							<option value="objective" ${exam.type === 'objective' ? 'selected' : ''}>Objective (Auto-Grading)</option>
+						</select>
+						<label>Course (optional)</label>
+						<select id="examCourseSelect" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;"></select>
+						<div style="display:flex;gap:8px;">
+							<div style="flex:1;">
+								<label>Level (optional)</label>
+								<select id="examLevelSelect" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+									<option value="">-- All Levels --</option>
+									<option value="100" ${exam.level === '100' ? 'selected' : ''}>100 Level</option>
+									<option value="200" ${exam.level === '200' ? 'selected' : ''}>200 Level</option>
+									<option value="300" ${exam.level === '300' ? 'selected' : ''}>300 Level</option>
+									<option value="400" ${exam.level === '400' ? 'selected' : ''}>400 Level</option>
+									<option value="500" ${exam.level === '500' ? 'selected' : ''}>500 Level</option>
+								</select>
+							</div>
+							<div style="flex:1;">
+								<label>Department (optional)</label>
+								<input id="examDeptInput" type="text" value="${(exam.department||'')}" placeholder="e.g., Computer Science" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+						</div>
+						<div style="display:flex;gap:8px;">
+							<div style="flex:1;">
+								<label>Start (local)</label>
+								<input id="examStart" type="datetime-local" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+							<div style="flex:1;">
+								<label>End (local)</label>
+								<input id="examEnd" type="datetime-local" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+						</div>
+						<div>
+							<label>Time Limit (minutes, optional)</label>
+							<input id="examDurationInput" type="number" value="${(exam.duration||'')}" placeholder="e.g., 60" min="1" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<small style="color:#666;">If set, students will have this much time to complete the exam from when they start it.</small>
+						</div>
+						<div id="subjQuestionsArea" style="display:none;margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+							<label style="font-weight:700;display:block;margin-bottom:8px;">Exam Paper (for subjective exams)</label>
+							<input id="examPaperInput" type="file" accept="image/*" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;width:100%;">
+							<small style="color:#666;">Upload an image of the exam paper/questions. Students will see this when taking the exam.</small>
+							<div id="examPaperPreview" style="margin-top:8px;"></div>
+						</div>
+						<div style="margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+							<label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+								<input id="gradeVisibilityToggle" type="checkbox" ${exam.showGradesImmediately !== false ? 'checked' : ''} style="width:18px;height:18px;cursor:pointer;">
+								<span>Students see grades immediately after submission</span>
+							</label>
+							<small style="color:#666;display:block;margin-top:8px;">If unchecked, students will only see grades after you review and release them.</small>
+						</div>
+						<div id="objectiveQuestionsArea" style="display:none;margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+							<label style="font-weight:700;display:block;margin-bottom:8px;">Objective Questions (for auto-grading)</label>
+							<div id="questionsContainer"></div>
+							<button id="addQuestionBtn" style="background:#3b82f6;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;margin-top:8px;">+ Add Question</button>
+						</div>
+						<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+							<button id="saveExamBtn" class="btn" style="background:#16a34a;color:#fff;">Save Changes</button>
+						</div>
+					</div>`;
+				overlay.appendChild(modal);
+				document.body.appendChild(overlay);
+
+				// populate courses for this admin and set selected
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				const adminEmail = (user && user.email || '').toLowerCase();
+				const select = modal.querySelector('#examCourseSelect');
+				const courses = window.lmsApp && window.lmsApp.getCoursesByAdmin ? window.lmsApp.getCoursesByAdmin(adminEmail) : [];
+				if (!courses || !courses.length) {
+					const opt = document.createElement('option'); opt.textContent = 'No courses available'; opt.value = ''; select.appendChild(opt);
+				} else {
+					const empty = document.createElement('option'); empty.value=''; empty.textContent='-- No Course (standalone exam) --'; select.appendChild(empty);
+					courses.forEach(c => { const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.title; if (c.id === exam.courseId) opt.selected = true; select.appendChild(opt); });
+				}
+
+				// set date inputs to local datetime value
+				try {
+					if (exam.startTime) {
+						const ds = new Date(exam.startTime);
+						modal.querySelector('#examStart').value = ds.toISOString().slice(0,16);
+					}
+					if (exam.endTime) {
+						const de = new Date(exam.endTime);
+						modal.querySelector('#examEnd').value = de.toISOString().slice(0,16);
+					}
+				} catch (e) {}
+
+				// handle exam type change
+				const typeSelect = modal.querySelector('#examTypeSelect');
+				const objArea = modal.querySelector('#objectiveQuestionsArea');
+				const subjArea = modal.querySelector('#subjQuestionsArea');
+				function toggleObjectiveArea() {
+					objArea.style.display = typeSelect.value === 'objective' ? 'block' : 'none';
+					subjArea.style.display = typeSelect.value === 'subjective' ? 'block' : 'none';
+					if (typeSelect.value === 'objective') {
+						renderEditQuestionsList(modal, exam);
+					}
+				}
+				typeSelect.addEventListener('change', toggleObjectiveArea);
+				toggleObjectiveArea(); // initial render
+
+				// handle exam paper file upload
+				const paperInput = modal.querySelector('#examPaperInput');
+				if (exam.paperImage) {
+					const preview = modal.querySelector('#examPaperPreview');
+					preview.innerHTML = `<div style="margin-top:8px;"><img src="${exam.paperImage}" style="max-width:100%;max-height:150px;border-radius:4px;"></div>`;
+					modal.examPaperBase64 = exam.paperImage;
+				}
+				paperInput.addEventListener('change', function (e) {
+					const file = e.target.files[0];
+					if (file) {
+						const reader = new FileReader();
+						reader.onload = function (evt) {
+							modal.examPaperBase64 = evt.target.result;
+							const preview = modal.querySelector('#examPaperPreview');
+							preview.innerHTML = `<div style="margin-top:8px;"><img src="${evt.target.result}" style="max-width:100%;max-height:150px;border-radius:4px;"></div>`;
+						};
+						reader.readAsDataURL(file);
+					}
+				});
+
+				// handle add question for objective exams
+				const addQBtn = modal.querySelector('#addQuestionBtn');
+				addQBtn.addEventListener('click', function () {
+					const container = modal.querySelector('#questionsContainer');
+					const qCount = container.querySelectorAll('.question-row').length;
+					addQuestionRow(modal, qCount);
+				});
+
+				document.getElementById('closeScheduleExam').addEventListener('click', () => overlay.remove());
+				document.getElementById('saveExamBtn').addEventListener('click', function () {
+					const name = modal.querySelector('#examNameInput').value.trim();
+					const type = modal.querySelector('#examTypeSelect').value;
+					const courseId = modal.querySelector('#examCourseSelect').value;
+					const startLocal = modal.querySelector('#examStart').value;
+					const endLocal = modal.querySelector('#examEnd').value;
+					const level = modal.querySelector('#examLevelSelect').value || null;
+					const dept = modal.querySelector('#examDeptInput').value.trim() || null;
+					if (!name || !startLocal || !endLocal) { showToast('Please fill name, start, and end times','error'); return; }
+					
+					let questions = [];
+					if (type === 'objective') {
+						const rows = modal.querySelectorAll('.question-row');
+						if (!rows.length) { showToast('Please add at least one question for objective exams','error'); return; }
+						rows.forEach(row => {
+							const q = row.querySelector('.qText').value.trim();
+							const opts = [
+								row.querySelector('.opt0').value.trim(),
+								row.querySelector('.opt1').value.trim(),
+								row.querySelector('.opt2').value.trim(),
+								row.querySelector('.opt3').value.trim()
+							];
+							const correctIdx = parseInt(row.querySelector('.correctAns').value, 10);
+							if (q && opts.every(o => o) && correctIdx >= 0) {
+								questions.push({ text: q, options: opts, correctAnswer: correctIdx });
+							}
+						});
+						if (!questions.length) { showToast('Please fill all question fields correctly','error'); return; }
+					}
+
+					const startISO = new Date(startLocal).toISOString();
+					const endISO = new Date(endLocal).toISOString();
+					const durationStr = modal.querySelector('#examDurationInput').value;
+					const duration = durationStr ? parseInt(durationStr, 10) : null;
+					const examPaperImage = modal.examPaperBase64 || exam.paperImage || null;
+					const showGradesImmediately = modal.querySelector('#gradeVisibilityToggle').checked;
+					const updates = { name: name, type: type, courseId: courseId || null, courseName: (courses.find(c=>c.id===courseId)||{}).title || '', startTime: startISO, endTime: endISO, level: level, department: dept, questions: questions, duration: duration, paperImage: examPaperImage, showGradesImmediately: showGradesImmediately };
+					const updated = window.lmsApp && window.lmsApp.updateExam ? window.lmsApp.updateExam(exam.id, updates) : (function(){ let ex = JSON.parse(localStorage.getItem('lms_exams')||'[]'); const idx = ex.findIndex(x=>x.id===exam.id); if (idx>-1){ ex[idx] = Object.assign({}, ex[idx], updates); localStorage.setItem('lms_exams', JSON.stringify(ex)); return ex[idx]; } return null; })();
+					if (updated) {
+						showToast('Exam updated','success');
+						overlay.remove();
+						try { window.renderAdminStats && window.renderAdminStats(); } catch (e) {}
+						try { window.renderManageExams && window.renderManageExams(); } catch (e) {}
+					} else {
+						showToast('Failed to update exam','error');
+					}
+				});
+			}
+
+			function renderEditQuestionsList(modal, exam) {
+				const container = modal.querySelector('#questionsContainer');
+				container.innerHTML = '';
+				const questions = exam.questions || [];
+				if (questions.length === 0) {
+					// start with empty question template
+					addQuestionRow(modal, 0);
+				} else {
+					// populate with existing questions
+					questions.forEach((q, idx) => {
+						const row = document.createElement('div');
+						row.className = 'question-row';
+						row.style.cssText = 'background:#fff;padding:12px;border-radius:6px;margin-bottom:8px;border:1px solid #e5e7eb;';
+						row.innerHTML = `
+							<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+								<label style="font-weight:600;">Question ${idx + 1}</label>
+								<button class="removeQBtn" style="background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;">Remove</button>
+							</div>
+							<input class="qText" type="text" value="${(q.text||'')}" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+								<input class="opt0" type="text" value="${(q.options && q.options[0] || '')}" placeholder="Option A" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+								<input class="opt1" type="text" value="${(q.options && q.options[1] || '')}" placeholder="Option B" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+								<input class="opt2" type="text" value="${(q.options && q.options[2] || '')}" placeholder="Option C" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+								<input class="opt3" type="text" value="${(q.options && q.options[3] || '')}" placeholder="Option D" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+							<div>
+								<label>Correct Answer</label>
+								<select class="correctAns" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+									<option value="">-- Select --</option>
+									<option value="0" ${q.correctAnswer === 0 ? 'selected' : ''}>Option A</option>
+									<option value="1" ${q.correctAnswer === 1 ? 'selected' : ''}>Option B</option>
+									<option value="2" ${q.correctAnswer === 2 ? 'selected' : ''}>Option C</option>
+									<option value="3" ${q.correctAnswer === 3 ? 'selected' : ''}>Option D</option>
+								</select>
+							</div>
+						`;
+						container.appendChild(row);
+						row.querySelector('.removeQBtn').addEventListener('click', function () { row.remove(); renderQuestionsList(modal); });
+					});
+				}
+			}
+
+			// initial manage exams render
+			window.renderManageExams();
+
+			// Render manage courses for this admin (only their courses)
+			window.renderManageCourses = function () {
+				const root = document.getElementById('adminContent');
+				if (!root) return;
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+				const courses = window.lmsApp && window.lmsApp.getCoursesByAdmin ? window.lmsApp.getCoursesByAdmin(adminEmail) : [];
+				let html = `<div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;"><h3 style="margin:0;">Manage Courses</h3><button id="createCourseBtnTop" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:8px 12px;cursor:pointer;">+ New Course</button></div>`;
+				if (!courses || !courses.length) {
+					html += `<div style="background:#fff;padding:12px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);">You have not created any courses yet.</div>`;
+				} else {
+					html += '<div style="display:grid;gap:8px;">';
+					courses.forEach(c => {
+						html += `
+							<div style="background:#fff;padding:12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 18px rgba(2,6,23,0.04);">
+								<div>
+									<div style="font-weight:700;">${c.title}</div>
+									<div style="font-size:0.85rem;color:#6b7280;">${c.desc || ''}</div>
+								</div>
+								<div style="display:flex;gap:8px;">
+									<button class="editCourseBtn" data-id="${c.id}" style="background:#f59e0b;border:none;padding:8px 10px;border-radius:6px;color:#fff;cursor:pointer;">Edit</button>
+									<button class="deleteCourseBtn" data-id="${c.id}" style="background:#ef4444;border:none;padding:8px 10px;border-radius:6px;color:#fff;cursor:pointer;">Delete</button>
+								</div>
+							</div>`;
+					});
+					html += '</div>';
+				}
+				root.innerHTML = html;
+
+				
+
+				const createTop = document.getElementById('createCourseBtnTop');
+				if (createTop) createTop.addEventListener('click', function () { window.location.href = 'courseprogress.html'; });
+
+				// wire edit/delete (Edit opens materials view)
+				document.querySelectorAll('.editCourseBtn').forEach(b => b.addEventListener('click', function () {
+					const id = b.getAttribute('data-id');
+					window.location.href = `courseprogress.html?id=${id}`;
+				}));
+				document.querySelectorAll('.deleteCourseBtn').forEach(b => b.addEventListener('click', function () {
+					const id = b.getAttribute('data-id');
+					if (confirm('Delete this course and all its materials?')) {
+						const ok = window.lmsApp && window.lmsApp.deleteCourseByAdmin ? window.lmsApp.deleteCourseByAdmin(id, adminEmail) : false;
+						if (ok) { showToast('Course deleted','success'); window.renderManageCourses(); window.renderAdminStats(); window.renderMyCourses && window.renderMyCourses(); } else showToast('Unable to delete course (permission or not found)','error');
+					}
+				}));
+			};
+
+			// Quick render for admin's courses (visible on dashboard)
+			window.renderMyCourses = function () {
+				const listRoot = document.getElementById('myCoursesList');
+				if (!listRoot) return;
+				listRoot.innerHTML = '';
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+				const courses = window.lmsApp && window.lmsApp.getCoursesByAdmin ? window.lmsApp.getCoursesByAdmin(adminEmail) : [];
+				if (!courses || !courses.length) {
+					listRoot.innerHTML = `<div style="background:#fff;padding:12px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.06);color:#6b7280;">No courses yet. Use Manage Courses → New Course to add one.</div>`;
+					return;
+				}
+				const grid = document.createElement('div'); grid.style.display = 'grid'; grid.style.gap = '10px';
+				courses.forEach(c => {
+					const card = document.createElement('div');
+					card.style.cssText = 'background:#fff;padding:12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 18px rgba(2,6,23,0.04);';
+					card.innerHTML = `<div><div style="font-weight:700;">${c.title}</div><div style="font-size:0.85rem;color:#6b7280;">${c.desc||''}</div></div>`;
+					const actions = document.createElement('div'); actions.style.display='flex'; actions.style.gap='8px';
+					const openBtn = document.createElement('button'); openBtn.className='btn'; openBtn.style.cssText='background:#2563eb;color:#fff;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;'; openBtn.textContent='Open';
+					openBtn.addEventListener('click', ()=>{ window.location.href = `courseprogress.html?id=${c.id}`; });
+					const editBtn = document.createElement('button'); editBtn.className='btn'; editBtn.style.cssText='background:#f59e0b;color:#fff;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;'; editBtn.textContent='Edit';
+					editBtn.addEventListener('click', ()=>{ window.location.href = `courseprogress.html?id=${c.id}`; });
+					actions.appendChild(openBtn); actions.appendChild(editBtn);
+					card.appendChild(actions);
+					grid.appendChild(card);
+				});
+				listRoot.appendChild(grid);
+			};
+
+			// wire sidebar link to render manage courses
+			const manageCoursesLink = document.getElementById('linkManageCourses');
+			if (manageCoursesLink) {
+				manageCoursesLink.addEventListener('click', function (e) { e.preventDefault(); window.renderManageCourses(); });
+			}
+
+			// Messages link should open the admin message posting page
+			const messagesLink = document.getElementById('linkMessages');
+			if (messagesLink) {
+				messagesLink.addEventListener('click', function (e) { e.preventDefault(); window.location.href = 'adminmessage.html'; });
+			}
+
+			// Grades link - navigate to grade management page
+			const gradesLink = document.getElementById('linkGrades');
+			if (gradesLink) {
+				gradesLink.addEventListener('click', function (e) { e.preventDefault(); window.location.href = 'radeuploaderadmin.html'; });
+			}
+
+			function showCreateCourseModal() {
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return window.showToast && window.showToast('Sign in as admin','error');
+				const adminEmail = (user.email || '').toLowerCase();
+				const existing = document.getElementById('courseEditorOverlay'); if (existing) existing.remove();
+				const overlay = document.createElement('div'); overlay.id = 'courseEditorOverlay'; overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10001;padding:20px;';
+				const modal = document.createElement('div'); modal.style.cssText = 'max-width:700px;width:100%;background:#fff;border-radius:8px;padding:18px;';
+				modal.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Create Course</h3><button id="closeCourseEditor" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;">Close</button></div>
+					<div style="display:grid;gap:8px;">
+						<label>Course Code</label>
+						<input id="courseCodeInput" type="text" placeholder="e.g. CSC101" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Title</label>
+						<input id="courseTitleInput" type="text" placeholder="Course title" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Unit</label>
+						<input id="courseUnitInput" type="number" min="0" value="3" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Level</label>
+						<select id="courseLevelInput" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="100">100</option>
+							<option value="200">200</option>
+							<option value="300">300</option>
+							<option value="400">400</option>
+							<option value="500">500</option>
+						</select>
+						<label>Description</label>
+						<textarea id="courseDescInput" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;" rows="3"></textarea>
+						<label>Lessons (number)</label>
+						<input id="courseLessonsInput" type="number" min="1" value="8" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;"><button id="saveCourseBtn" class="btn" style="background:#16a34a;color:#fff;">Create</button></div>
+					</div>`;
+				overlay.appendChild(modal); document.body.appendChild(overlay);
+				document.getElementById('closeCourseEditor').addEventListener('click', () => overlay.remove());
+				document.getElementById('saveCourseBtn').addEventListener('click', async function () {
+					const code = document.getElementById('courseCodeInput').value.trim();
+					const title = document.getElementById('courseTitleInput').value.trim();
+					const unit = parseInt(document.getElementById('courseUnitInput').value,10) || null;
+					const level = document.getElementById('courseLevelInput').value || null;
+					const desc = document.getElementById('courseDescInput').value.trim();
+					const lessons = parseInt(document.getElementById('courseLessonsInput').value,10) || 8;
+					if (!code) return window.showToast && window.showToast('Enter course code','error');
+					if (!title) return window.showToast && window.showToast('Enter a title','error');
+					const payload = { code: code, course_code: code, title: title, course_title: title, unit: unit, level: level, desc: desc, lessons: lessons, ownerEmail: adminEmail };
+
+					// Prefer direct save via supabaseClient.saveCourse when available and ready
+					try {
+						const sc = window.SupabaseClient || window.supabaseClient;
+						if (sc && sc.saveCourse && sc.ready) {
+							const res = await sc.saveCourse({ course_code: payload.course_code, course_title: payload.course_title, unit: payload.unit, level: payload.level, desc: payload.desc, lessons: payload.lessons, ownerEmail: payload.ownerEmail });
+							if (res && res.success && res.data) {
+								const remote = res.data;
+								// ensure local record exists and mark as synced
+								const localObj = { id: remote.id || ('c' + Date.now()), title: remote.course_title || title, desc: remote.desc || desc, lessons: remote.lessons || lessons, ownerEmail: adminEmail, course_code: remote.course_code || code, course_title: remote.course_title || title, unit: remote.unit || unit, level: remote.level || level, created_by: remote.created_by || null, created_at: remote.created_at || Date.now() };
+								const added = window.lmsApp && window.lmsApp.addCourse ? window.lmsApp.addCourse(localObj) : null;
+								// mark synced in localStorage
+								try {
+									const all = JSON.parse(localStorage.getItem('lms_courses') || '[]');
+									const idx = all.findIndex(x => x.id === localObj.id);
+									if (idx > -1) { all[idx]._synced = true; all[idx].remoteId = remote.id || all[idx].remoteId || null; localStorage.setItem('lms_courses', JSON.stringify(all)); }
+								} catch (e) { /* ignore local mark errors */ }
+								window.showToast && window.showToast('Course created','success');
+								overlay.remove(); window.renderManageCourses(); window.renderAdminStats();
+								return;
+							}
+							// if saveCourse returned failure, fall through to local save
+							}
+						} catch (e) {
+							
+						}
+
+					// fallback: local add and background sync via lmsApp.addCourse
+					const added = window.lmsApp && window.lmsApp.addCourse ? window.lmsApp.addCourse(payload) : null;
+					if (added) { window.showToast && window.showToast('Course created (saved locally)','success'); overlay.remove(); window.renderManageCourses(); window.renderAdminStats(); } else window.showToast && window.showToast('Failed to create course','error');
+				});
+			}
+
+			function showEditCourseModal(course) {
+				if (!course) return;
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser(); if (!user) return;
+				const adminEmail = (user.email || '').toLowerCase();
+				if ((course.ownerEmail || '').toLowerCase() !== adminEmail) return window.showToast && window.showToast('You may only edit courses you created.','error');
+				const existing = document.getElementById('courseEditorOverlay'); if (existing) existing.remove();
+				const overlay = document.createElement('div'); overlay.id = 'courseEditorOverlay'; overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10001;padding:20px;';
+				const modal = document.createElement('div'); modal.style.cssText = 'max-width:700px;width:100%;background:#fff;border-radius:8px;padding:18px;';
+				modal.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Edit Course</h3><button id="closeCourseEditor" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;">Close</button></div>
+					<div style="display:grid;gap:8px;">
+						<label>Course Code</label>
+						<input id="courseCodeInput" type="text" value="${(course.course_code||course.code||'')}" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Title</label>
+						<input id="courseTitleInput" type="text" value="${(course.course_title||course.title||'')}" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Unit</label>
+						<input id="courseUnitInput" type="number" min="0" value="${(course.unit||3)}" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Level</label>
+						<select id="courseLevelInput" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="100" ${course.level==100?'selected':''}>100</option>
+							<option value="200" ${course.level==200?'selected':''}>200</option>
+							<option value="300" ${course.level==300?'selected':''}>300</option>
+							<option value="400" ${course.level==400?'selected':''}>400</option>
+							<option value="500" ${course.level==500?'selected':''}>500</option>
+						</select>
+						<label>Description</label>
+						<textarea id="courseDescInput" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;" rows="3">${(course.desc||'')}</textarea>
+						<label>Lessons (number)</label>
+						<input id="courseLessonsInput" type="number" min="1" value="${(course.lessons||8)}" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;"><button id="saveCourseBtn" class="btn" style="background:#16a34a;color:#fff;">Save</button></div>
+					</div>`;
+				overlay.appendChild(modal); document.body.appendChild(overlay);
+				document.getElementById('closeCourseEditor').addEventListener('click', () => overlay.remove());
+				document.getElementById('saveCourseBtn').addEventListener('click', function () {
+					const code = document.getElementById('courseCodeInput').value.trim();
+					const title = document.getElementById('courseTitleInput').value.trim();
+					const unit = parseInt(document.getElementById('courseUnitInput').value,10) || null;
+					const level = document.getElementById('courseLevelInput').value || null;
+					const desc = document.getElementById('courseDescInput').value.trim();
+					const lessons = parseInt(document.getElementById('courseLessonsInput').value,10) || 8;
+					if (!code) return window.showToast && window.showToast('Enter course code','error');
+					if (!title) return window.showToast && window.showToast('Enter a title','error');
+					const updates = { course_code: code, course_title: title, unit: unit, level: level, title: title, desc: desc, lessons: lessons };
+					const updated = window.lmsApp && window.lmsApp.updateCourse ? window.lmsApp.updateCourse(course.id, updates, adminEmail) : null;
+					if (updated) { window.showToast && window.showToast('Course updated','success'); overlay.remove(); window.renderManageCourses(); window.renderAdminStats(); } else window.showToast && window.showToast('Failed to update course (permission?)','error');
+				});
+			}
+
+			function showScheduleExamModal() {
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return window.showToast && window.showToast('You must be signed in as an admin to schedule exams.','error');
+				const adminEmail = (user.email || '').toLowerCase();
+				const adminName = user.name || (user.firstname + ' ' + (user.surname || ''));
+
+				const existing = document.getElementById('scheduleExamOverlay');
+				if (existing) existing.remove();
+				const overlay = document.createElement('div');
+				overlay.id = 'scheduleExamOverlay';
+				overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10001;padding:20px;';
+				const modal = document.createElement('div');
+				modal.style.cssText = 'max-width:800px;width:100%;background:#fff;border-radius:8px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,0.2);max-height:90vh;overflow:auto;';
+				modal.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+						<h3 style="margin:0;">Schedule New Exam</h3>
+						<button id="closeScheduleExam" style="background:#f3f4f6;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;">Close</button>
+					</div>
+					<div style="display:grid;gap:10px;">
+						<label>Exam Name</label>
+						<input id="examNameInput" type="text" placeholder="e.g., Midterm Exam" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<label>Exam Type</label>
+						<select id="examTypeSelect" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="subjective">Subjective (Manual Grading)</option>
+							<option value="objective">Objective (Auto-Grading)</option>
+						</select>
+						<label>Course (optional)</label>
+						<select id="examCourseSelect" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;"></select>
+						<div style="display:flex;gap:8px;">
+							<div style="flex:1;">
+								<label>Level (optional)</label>
+								<select id="examLevelSelect" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+									<option value="">-- All Levels --</option>
+									<option value="100">100 Level</option>
+									<option value="200">200 Level</option>
+									<option value="300">300 Level</option>
+									<option value="400">400 Level</option>
+									<option value="500">500 Level</option>
+								</select>
+							</div>
+							<div style="flex:1;">
+								<label>Department (optional)</label>
+								<input id="examDeptInput" type="text" placeholder="e.g., Computer Science" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+						</div>
+						<div style="display:flex;gap:8px;">
+							<div style="flex:1;">
+								<label>Start (local)</label>
+								<input id="examStart" type="datetime-local" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+							<div style="flex:1;">
+								<label>End (local)</label>
+								<input id="examEnd" type="datetime-local" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							</div>
+						</div>
+					<div>
+						<label>Time Limit (minutes, optional)</label>
+						<input id="examDurationInput" type="number" placeholder="e.g., 60" min="1" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<small style="color:#666;">If set, students will have this much time to complete the exam from when they start it.</small>
+					</div>
+					<div id="subjQuestionsArea" style="display:none;margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+						<label style="font-weight:700;display:block;margin-bottom:8px;">Exam Paper (for subjective exams)</label>
+						<input id="examPaperInput" type="file" accept="image/*" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;width:100%;">
+						<small style="color:#666;">Upload an image of the exam paper/questions. Students will see this when taking the exam.</small>
+						<div id="examPaperPreview" style="margin-top:8px;"></div>
+					</div>
+					<div style="margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+						<label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+							<input id="gradeVisibilityToggle" type="checkbox" checked style="width:18px;height:18px;cursor:pointer;">
+							<span>Students see grades immediately after submission</span>
+						</label>
+						<small style="color:#666;display:block;margin-top:8px;">If unchecked, students will only see grades after you review and release them.</small>
+					</div>
+					<div id="objectiveQuestionsArea" style="display:none;margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px;">
+							<label style="font-weight:700;display:block;margin-bottom:8px;">Objective Questions (for auto-grading)</label>
+							<div id="questionsContainer"></div>
+							<button id="addQuestionBtn" style="background:#3b82f6;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;margin-top:8px;">+ Add Question</button>
+						</div>
+						<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+							<button id="saveExamBtn" class="btn" style="background:#16a34a;color:#fff;">Save Exam</button>
+						</div>
+					</div>
+				`;
+				overlay.appendChild(modal);
+				document.body.appendChild(overlay);
+
+				// populate courses for this admin
+				const select = modal.querySelector('#examCourseSelect');
+				const courses = window.lmsApp && window.lmsApp.getCoursesByAdmin ? window.lmsApp.getCoursesByAdmin(adminEmail) : [];
+				if (!courses || !courses.length) {
+					const opt = document.createElement('option'); opt.textContent = 'No courses available'; opt.value = ''; select.appendChild(opt);
+				} else {
+					const empty = document.createElement('option'); empty.value=''; empty.textContent='-- No Course (standalone exam) --'; select.appendChild(empty);
+					courses.forEach(c => { const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.title; select.appendChild(opt); });
+				}
+
+				// handle exam type change
+				const typeSelect = modal.querySelector('#examTypeSelect');
+				const objArea = modal.querySelector('#objectiveQuestionsArea');
+				const subjArea = modal.querySelector('#subjQuestionsArea');
+				typeSelect.addEventListener('change', function () {
+					objArea.style.display = this.value === 'objective' ? 'block' : 'none';
+					subjArea.style.display = this.value === 'subjective' ? 'block' : 'none';
+					if (this.value === 'objective') {
+						renderQuestionsList(modal);
+					}
+				});
+
+				// handle exam paper file upload
+				const paperInput = modal.querySelector('#examPaperInput');
+				paperInput.addEventListener('change', function (e) {
+					const file = e.target.files[0];
+					if (file) {
+						const reader = new FileReader();
+						reader.onload = function (evt) {
+							modal.examPaperBase64 = evt.target.result;
+							const preview = modal.querySelector('#examPaperPreview');
+							preview.innerHTML = `<div style="margin-top:8px;"><img src="${evt.target.result}" style="max-width:100%;max-height:150px;border-radius:4px;"></div>`;
+						};
+						reader.readAsDataURL(file);
+					}
+				});
+
+				// handle add question for objective exams
+				const addQBtn = modal.querySelector('#addQuestionBtn');
+				addQBtn.addEventListener('click', function () {
+					const container = modal.querySelector('#questionsContainer');
+					const qCount = container.querySelectorAll('.question-row').length;
+					addQuestionRow(modal, qCount);
+				});
+
+				document.getElementById('closeScheduleExam').addEventListener('click', () => overlay.remove());
+				document.getElementById('saveExamBtn').addEventListener('click', function () {
+					const name = modal.querySelector('#examNameInput').value.trim();
+					const type = modal.querySelector('#examTypeSelect').value;
+					const courseId = modal.querySelector('#examCourseSelect').value;
+					const startLocal = modal.querySelector('#examStart').value;
+					const endLocal = modal.querySelector('#examEnd').value;
+					const level = modal.querySelector('#examLevelSelect').value || null;
+					const dept = modal.querySelector('#examDeptInput').value.trim() || null;
+					if (!name || !startLocal || !endLocal) { window.showToast && window.showToast('Please fill name, start, and end times','error'); return; }
+					
+					let questions = [];
+					if (type === 'objective') {
+						const rows = modal.querySelectorAll('.question-row');
+						if (!rows.length) { window.showToast && window.showToast('Please add at least one question for objective exams','error'); return; }
+						rows.forEach(row => {
+							const q = row.querySelector('.qText').value.trim();
+							const opts = [
+								row.querySelector('.opt0').value.trim(),
+								row.querySelector('.opt1').value.trim(),
+								row.querySelector('.opt2').value.trim(),
+								row.querySelector('.opt3').value.trim()
+							];
+							const correctIdx = parseInt(row.querySelector('.correctAns').value, 10);
+							if (q && opts.every(o => o) && correctIdx >= 0) {
+								questions.push({ text: q, options: opts, correctAnswer: correctIdx });
+							}
+						});
+						if (!questions.length) { window.showToast && window.showToast('Please fill all question fields correctly','error'); return; }
+					}
+
+					const startISO = new Date(startLocal).toISOString();
+					const endISO = new Date(endLocal).toISOString();
+					const durationStr = modal.querySelector('#examDurationInput').value;
+					const duration = durationStr ? parseInt(durationStr, 10) : null;
+					const examPaperImage = modal.examPaperBase64 || null;
+					const showGradesImmediately = modal.querySelector('#gradeVisibilityToggle').checked;
+					const course = (courses || []).find(x => x.id === courseId) || {};
+					const examObj = {
+						id: 'ex' + Date.now(),
+						name: name,
+						type: type,
+						adminEmail: adminEmail,
+						adminName: adminName,
+						courseId: courseId || null,
+						courseName: course.title || '',
+						startTime: startISO,
+						endTime: endISO,
+						level: level,
+						department: dept,
+						questions: questions,
+						duration: duration,
+						paperImage: examPaperImage,
+						showGradesImmediately: showGradesImmediately,
+						enrolledStudents: (window.lmsApp && window.lmsApp.getEnrolledStudents && courseId) ? window.lmsApp.getEnrolledStudents(courseId).length : 0,
+						createdAt: Date.now()
+					};
+					// save via helper if available
+					if (window.lmsApp && window.lmsApp.addExam) {
+						window.lmsApp.addExam(examObj);
+					} else {
+						const ex = JSON.parse(localStorage.getItem('lms_exams') || '[]');
+						ex.push(examObj);
+						localStorage.setItem('lms_exams', JSON.stringify(ex));
+					}
+					window.showToast && window.showToast('Exam scheduled','success');
+					overlay.remove();
+					// re-render stats/dashboard
+					try { window.renderAdminStats && window.renderAdminStats(); } catch (e) {}
+					try { window.renderManageExams && window.renderManageExams(); } catch (e) {}
+				});
+			}
+
+			function addQuestionRow(modal, index) {
+				const container = modal.querySelector('#questionsContainer');
+				const row = document.createElement('div');
+				row.className = 'question-row';
+				row.style.cssText = 'background:#fff;padding:12px;border-radius:6px;margin-bottom:8px;border:1px solid #e5e7eb;';
+				row.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+						<label style="font-weight:600;">Question ${index + 1}</label>
+						<button class="removeQBtn" style="background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;">Remove</button>
+					</div>
+					<input class="qText" type="text" placeholder="Enter question text" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+					<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+						<input class="opt0" type="text" placeholder="Option A" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<input class="opt1" type="text" placeholder="Option B" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<input class="opt2" type="text" placeholder="Option C" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+						<input class="opt3" type="text" placeholder="Option D" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+					</div>
+					<div>
+						<label>Correct Answer</label>
+						<select class="correctAns" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="">-- Select --</option>
+							<option value="0">Option A</option>
+							<option value="1">Option B</option>
+							<option value="2">Option C</option>
+							<option value="3">Option D</option>
+						</select>
+					</div>
+				`;
+				container.appendChild(row);
+				row.querySelector('.removeQBtn').addEventListener('click', function () { row.remove(); renderQuestionsList(modal); });
+			}
+
+			function renderQuestionsList(modal) {
+				const container = modal.querySelector('#questionsContainer');
+				const rows = container.querySelectorAll('.question-row');
+				rows.forEach((row, idx) => {
+					row.querySelector('label').textContent = `Question ${idx + 1}`;
+				});
+			}
+
+			// Menu toggle
+			const menuToggle = document.getElementById('menuToggle');
+			const menuDropdown = document.getElementById('menuDropdown');
+			const headerMenu = document.getElementById('headerMenu');
+			
+				// Top-right logout button wiring (replaces menu toggle functionality)
+				const logoutTopBtnFallback = document.getElementById('logoutTopBtn');
+				if (logoutTopBtnFallback) {
+					logoutTopBtnFallback.addEventListener('click', function (e) {
+						e.preventDefault();
+						try { window.lmsAuth && window.lmsAuth.logout && window.lmsAuth.logout(); } catch (err) { console.error('Logout failed', err); }
+					});
+				}
+
+			// Dark mode toggle (only if element exists)
+			const darkModeToggle = document.getElementById('darkModeToggle');
+			const prefersDark = localStorage.getItem('lms_dark_mode') === 'true';
+			if (prefersDark) {
+				document.documentElement.setAttribute('data-theme', 'dark');
+				if (darkModeToggle) darkModeToggle.textContent = '☀️ Light Mode';
+			}
+
+			if (darkModeToggle) {
+				darkModeToggle.addEventListener('click', function (e) {
+					e.preventDefault();
+					const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+					if (isDark) {
+						document.documentElement.removeAttribute('data-theme');
+						localStorage.setItem('lms_dark_mode', 'false');
+						darkModeToggle.textContent = '🌙 Dark Mode';
+					} else {
+						document.documentElement.setAttribute('data-theme', 'dark');
+						localStorage.setItem('lms_dark_mode', 'true');
+						darkModeToggle.textContent = '☀️ Light Mode';
+					}
+				});
+			}
+
+			// Logout
+			document.getElementById('logoutLink').addEventListener('click', function (e) {
+				e.preventDefault();
+				window.lmsAuth.logout();
+			}) ;
+
+			// Mark Students link active
+			const studentLink = document.getElementById('linkStudents');
+			if (studentLink) studentLink.classList.add('active');
+		</script>
+	</body>
+</html>

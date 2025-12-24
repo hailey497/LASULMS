@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Admin — Post Message</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header class="site-header">
+		<div class="container">
+			<div id="profileSection" class="profile" aria-hidden="true"></div>
+			<h1 class="brand">LAS LMS - Admin Messages</h1>
+			<div id="headerMenu" class="header-menu">
+				<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">☰</button>
+				<div id="menuDropdown" class="menu-dropdown">
+					<a href="admindashboard.html">Admin Dashboard</a>
+					<a href="editprofileadmin.html">Edit Profile</a>
+					<button id="darkModeToggle" class="menu-item-btn">🌙 Dark Mode</button>
+					<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+					<a href="adminlogin.html" id="logoutLink" class="logout-link">Logout</a>
+				</div>
+			</div>
+		</div>
+	</header>
+
+	<main class="container dashboard-layout">
+		<aside class="sidebar" aria-label="Primary">
+			<nav class="sidebar-nav">
+				<ul>
+					<li><a href="admindashboard.html">Admin Dashboard</a></li>
+					<li><a href="adminexams.html">Exam Management</a></li>
+					<li><a href="#" id="linkGrades">Grade Exams</a></li>
+					<li><a href="adminmessage.html" style="color:#2563eb;font-weight:700;">Messages</a></li>
+				</ul>
+			</nav>
+		</aside>
+
+		<section class="dashboard-main">
+			<h2>Post Message to Students</h2>
+			<p>Use this form to drop a message/notification for students. You can mark it urgent and target a level or department.</p>
+
+			<div style="background:#fff;padding:16px;border-radius:8px;border:1px solid #e6eef6;max-width:820px;">
+				<label style="display:block;margin-bottom:6px;font-weight:600;">Message</label>
+				<textarea id="msgText" placeholder="Type your message here..." style="width:100%;min-height:100px;padding:10px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;"></textarea>
+
+				<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+					<div>
+						<label style="display:block;font-weight:600;margin-bottom:6px;">Level (optional)</label>
+						<select id="msgLevel" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;">
+							<option value="">-- All Levels --</option>
+							<option value="100">100</option>
+							<option value="200">200</option>
+							<option value="300">300</option>
+							<option value="400">400</option>
+							<option value="500">500</option>
+						</select>
+					</div>
+
+					<div>
+						<label style="display:block;font-weight:600;margin-bottom:6px;">Department (optional)</label>
+						<input id="msgDept" placeholder="e.g., CS" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;min-width:160px;">
+					</div>
+
+					<div style="display:flex;flex-direction:column;">
+						<label style="display:block;font-weight:600;margin-bottom:6px;">Urgent</label>
+						<input id="msgUrgent" type="checkbox" style="transform:scale(1.2);">
+					</div>
+
+					<div style="display:flex;flex-direction:column;">
+						<label style="display:block;font-weight:600;margin-bottom:6px;">General (all levels)</label>
+						<input id="msgGeneral" type="checkbox" style="transform:scale(1.2);">
+					</div>
+				</div>
+
+				<div style="display:flex;gap:8px;justify-content:flex-end;">
+					<button id="clearMsgBtn" style="padding:8px 12px;border-radius:6px;border:1px solid #d1d5db;background:#f3f4f6;">Clear</button>
+					<button id="postMsgBtn" style="padding:8px 12px;border-radius:6px;border:none;background:#0ea5e9;color:#fff;">Post Message</button>
+				</div>
+
+				<div id="postResult" style="margin-top:12px;color:#16a34a;display:none;">Message posted.</div>
+			</div>
+
+			<hr style="margin:18px 0;">
+			<h3>Recent Messages</h3>
+			<div id="recentMessages"></div>
+		</section>
+	</main>
+
+	<script src="app.js"></script>
+	<script>
+		window.lmsAuth && window.lmsAuth.requireAuth && window.lmsAuth.requireAuth();
+		window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+		// enforce admin-only access
+		(function(){
+			const u = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			if (!u || u.role !== 'admin') {
+				window.location.href = 'adminlogin.html';
+			}
+		})();
+
+		const postBtn = document.getElementById('postMsgBtn');
+		const clearBtn = document.getElementById('clearMsgBtn');
+		const msgText = document.getElementById('msgText');
+		const msgLevel = document.getElementById('msgLevel');
+		const msgDept = document.getElementById('msgDept');
+		const msgUrgent = document.getElementById('msgUrgent');
+		const msgGeneral = document.getElementById('msgGeneral');
+		const postResult = document.getElementById('postResult');
+		const recentMessages = document.getElementById('recentMessages');
+
+		function renderRecent() {
+			const notifs = window.lmsApp && window.lmsApp.getNotifications && window.lmsApp.getNotifications() || [];
+			if (!notifs.length) { recentMessages.innerHTML = '<p style="color:#666;">No messages yet.</p>'; return; }
+			notifs.sort((a,b)=>b.createdAt - a.createdAt);
+			recentMessages.innerHTML = '';
+			notifs.forEach(n => {
+				const div = document.createElement('div');
+				div.style.cssText = 'background:#fff;padding:12px;border-radius:8px;border:1px solid #eef2f7;margin-bottom:8px;';
+				div.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div><strong>${n.adminName || n.adminEmail}</strong><div style="font-size:0.85rem;color:#666;">${new Date(n.createdAt).toLocaleString()}</div></div><button class="delBtn" data-id="${n.id}" style="background:#fee2e2;border:none;color:#dc2626;padding:6px 8px;border-radius:6px;">Delete</button></div><div style="color:#111827;margin-top:8px;">${n.message}</div>`;
+				recentMessages.appendChild(div);
+			});
+			recentMessages.querySelectorAll('.delBtn').forEach(b=>b.addEventListener('click',function(){ window.lmsApp && window.lmsApp.deleteNotification && window.lmsApp.deleteNotification(this.getAttribute('data-id')); renderRecent(); }));
+		}
+
+		postBtn.addEventListener('click', function(){
+			const text = msgText.value.trim();
+			if (!text) return alert('Please write a message');
+			const level = msgLevel.value || null;
+			const dept = msgDept.value.trim() || null;
+			const urgent = !!msgUrgent.checked;
+			const general = !!msgGeneral.checked;
+			const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			const adminName = (user && user.name) || (user && user.email) || 'Admin';
+			const adminEmail = (user && user.email) || '';
+			// courseId not relevant here; pass null
+			window.lmsApp && window.lmsApp.addNotification && window.lmsApp.addNotification(adminName, adminEmail, null, text, urgent, level, dept, general);
+			postResult.style.display = 'block';
+			postResult.textContent = 'Message posted.';
+			setTimeout(()=> postResult.style.display = 'none', 2200);
+			msgText.value = '';
+			msgLevel.value = '';
+			msgDept.value = '';
+			msgUrgent.checked = false;
+			msgGeneral.checked = false;
+			// Dispatch event so dashboard and other pages update in real-time
+			try { window.dispatchEvent(new Event('lms:notifications-updated')); } catch (e) {}
+			renderRecent();
+		});
+
+		clearBtn.addEventListener('click', function(){ msgText.value=''; msgLevel.value=''; msgDept.value=''; msgUrgent.checked=false; msgGeneral.checked=false; });
+
+		// Grades link - navigate to grade management page
+		const gradesLink = document.getElementById('linkGrades');
+		if (gradesLink) {
+			gradesLink.addEventListener('click', function (e) { e.preventDefault(); window.location.href = 'radeuploaderadmin.html'; });
+		}
+
+		renderRecent();
+	</script>
+</body>
+</html>
+

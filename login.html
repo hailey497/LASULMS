@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>LASU LMS - Login</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<main class="login-section">
+			<div class="login-container">
+				<h2>LASU LMS - Student Login</h2>
+			
+
+				<label for="matric">Matric Number</label>
+				<input id="matric" type="text" placeholder="190805001" autocomplete="on" required>
+
+                <label for="password">password</label>
+				<input id="password" type="text" placeholder=" *******" autocomplete="off" required>
+
+				<button id="loginBtn" class="btn">Sign In</button>
+
+				<p class="signup-text">Don't have an account? <a href="signupstudentpage.html">Sign up here</a></p>
+				<p class="signup-text"><a href="homepage.html">Back to Home</a></p>
+
+                <p class="signup-text" style="margin-top:8px;">
+                    <a href="setpassword.html">Forgot password?</a>
+                </p>
+			</div>
+
+        
+		</main>
+
+		<!-- Supabase CDN -->
+		<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+		<!-- Initialize Supabase -->
+		<script>
+            const supabaseClient = window.supabase.createClient(
+                "https://mpqzzmekoptauosqkekj.supabase.co",
+                "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA"
+            );
+		</script>
+
+        <!-- Toast helper -->
+        <script src="toast.js"></script>
+
+		<!-- FIXED & CLEAN LOGIN SCRIPT -->
+         
+   <script>
+document.getElementById('loginBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('loginBtn');
+    const matric = document.getElementById('matric').value.trim().replace(/[^0-9a-zA-Z]/g, '');
+    const password = document.getElementById('password').value;
+
+    if (!matric || !password) {
+        window.showToast('Please fill in both Matric Number and Password','error');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Signing in...';
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('students')
+            .select('*')
+            .eq('matric', matric)
+            .single();
+
+        if (error || !data) {
+            window.showToast('Invalid Matric Number or Password','error');
+            btn.disabled = false;
+            btn.textContent = 'Sign In';
+            return;
+        }
+
+        const student = data;
+
+        // If student is linked to an Auth user, attempt Supabase Auth sign-in first
+        if (student.uid && student.schoolemail) {
+            try {
+                const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({ email: student.schoolemail, password });
+                if (!authError && authData && authData.user && authData.user.id === student.uid) {
+                    // Auth success and uid matches student record
+                    const user = {
+                        username: student.matric,
+                        firstname: student.firstname || '',
+                        surname: student.surname || '',
+                        name: `${student.firstname || ''} ${student.surname || ''}`.trim(),
+                        role: 'student',
+                        loggedAt: Date.now()
+                    };
+                    localStorage.setItem('lms_user', JSON.stringify(user));
+                    localStorage.setItem('current_student', JSON.stringify(student));
+                    window.location.href = 'dashboard.html';
+                    return;
+                }
+            } catch (ae) {
+                console.warn('Supabase auth sign-in attempt failed', ae);
+            }
+        }
+
+        // Fallback: check password in students table (legacy)
+        if (!student.password) {
+            window.showToast('This account has no password set. Contact admin.','error');
+        } else if (student.password !== password) {
+            window.showToast('Incorrect password','error');
+        } else {
+            // SUCCESS: Login (legacy DB-based)
+            const user = {
+                username: student.matric,
+                firstname: student.firstname || '',
+                surname: student.surname || '',
+                name: `${student.firstname || ''} ${student.surname || ''}`.trim(),
+                role: 'student',
+                loggedAt: Date.now()
+            };
+
+            localStorage.setItem('lms_user', JSON.stringify(user));
+            localStorage.setItem('current_student', JSON.stringify(student));
+            window.location.href = 'dashboard.html';
+        }
+
+    } catch (err) {
+        console.error(err);
+        window.showToast('Login failed. Try again.','error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+    }
+});
+</script>
+
+
+		<div style="text-align:center;margin-top:20px;font-size:12px;color:#666;">
+			<a href="debug_students.html" style="color:#0066cc;">Debug: View all students (for testing)</a>
+		</div>
+	</body>
+</html>

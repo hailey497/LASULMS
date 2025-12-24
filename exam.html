@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>LAS LMS - Exams</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAS LMS</h1>
+				<div id="headerMenu" class="header-menu">
+					<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">☰</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="dashboard.html">Dashboard</a>
+						<a href="editprofilestudent.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="#" id="logoutLink" class="logout-link">Logout</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li><a href="dashboard.html">Back to Dashboard</a></li>
+					</ul>
+				</nav>
+			</aside>
+
+			<section class="dashboard-main">
+				<h2>Exams</h2>
+				<p>View upcoming and active exams scheduled by your instructors.</p>
+
+				<!-- Tab Navigation -->
+				<div style="margin-bottom:20px;display:flex;gap:8px;border-bottom:2px solid #e5e7eb;">
+					<button id="tabExams" class="exam-tab-btn" style="padding:12px 16px;background:none;border:none;border-bottom:3px solid #2563eb;color:#2563eb;cursor:pointer;font-weight:600;font-size:0.95rem;">Available Exams</button>
+					<button id="tabScores" class="exam-tab-btn" style="padding:12px 16px;background:none;border:none;border-bottom:3px solid transparent;color:#6b7280;cursor:pointer;font-weight:600;font-size:0.95rem;">My Scores</button>
+				</div>
+
+		<!-- Level Selection -->
+		<div id="examsFilters" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-bottom:24px;padding:16px;background:linear-gradient(135deg,#f0f9ff,#f0fdf4);border-radius:10px;border:1px solid #bfdbfe;">
+			<div>
+				<label style="display:block;margin-bottom:8px;font-weight:600;color:#1f2937;">Filter by Level:</label>
+				<select id="levelSelect" style="padding:10px 12px;border:2px solid #3b82f6;border-radius:6px;font-size:0.95rem;cursor:pointer;width:100%;background:#fff;color:#1f2937;">
+					<option value="">-- All Levels --</option>
+					<option value="100">100 Level</option>
+					<option value="200">200 Level</option>
+					<option value="300">300 Level</option>
+					<option value="400">400 Level</option>
+					<option value="500">500 Level</option>
+				</select>
+			</div>
+
+			<div>
+				<label style="display:block;margin-bottom:8px;font-weight:600;color:#1f2937;">Filter by Instructor:</label>
+				<select id="adminSelect" style="padding:10px 12px;border:2px solid #3b82f6;border-radius:6px;font-size:0.95rem;cursor:pointer;width:100%;background:#fff;color:#1f2937;">
+					<option value="">-- All Instructors --</option>
+				</select>
+			</div>
+		</div>
+
+				<!-- Exams Area -->
+				<div id="examsArea" style="margin-top:20px;"></div>
+			</div>
+
+			<!-- My Scores Section (hidden by default) -->
+			<div id="scoresSection" style="display:none;">
+				<div style="margin-bottom:20px;padding:12px;background:#f0f9ff;border-radius:8px;border-left:4px solid #0284c7;">
+					<p style="margin:0;">Below are all your exam scores. Subjective exams will show scores once your instructor grades them.</p>
+				</div>
+				<div id="scoresArea" style="margin-top:20px;"></div>
+			</div>
+		</div>
+			</section>
+		</main>
+
+		<script src="app.js"></script>
+		<script>
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+
+			// Seed exams
+			window.lmsApp && window.lmsApp.seedExams && window.lmsApp.seedExams();
+
+			// Tab switching
+			const tabExams = document.getElementById('tabExams');
+			const tabScores = document.getElementById('tabScores');
+			const examsFilters = document.getElementById('examsFilters');
+			const examsArea = document.getElementById('examsArea');
+			const scoresSection = document.getElementById('scoresSection');
+			const scoresArea = document.getElementById('scoresArea');
+
+			tabExams.addEventListener('click', function () {
+				examsFilters.style.display = 'block';
+				examsArea.style.display = 'block';
+				scoresSection.style.display = 'none';
+				tabExams.style.borderBottomColor = '#2563eb';
+				tabExams.style.color = '#2563eb';
+				tabScores.style.borderBottomColor = 'transparent';
+				tabScores.style.color = '#6b7280';
+				showExams();
+			});
+
+			tabScores.addEventListener('click', function () {
+				examsFilters.style.display = 'none';
+				examsArea.style.display = 'none';
+				scoresSection.style.display = 'block';
+				tabScores.style.borderBottomColor = '#2563eb';
+				tabScores.style.color = '#2563eb';
+				tabExams.style.borderBottomColor = 'transparent';
+				tabExams.style.color = '#6b7280';
+				showMyScores();
+			});
+
+			// Function to display student's exam scores
+			function showMyScores() {
+				const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+				if (!user) return;
+
+				const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+				const userResults = results[user.username] || {};
+				const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+				const allExams = [];
+
+				if (courses) {
+					courses.forEach(c => {
+						const exams = window.lmsApp && window.lmsApp.getExamsByCourse && window.lmsApp.getExamsByCourse(c.id);
+						if (exams) {
+							allExams.push(...exams);
+						}
+					});
+				}
+
+				// Find exams the student took
+				const myExams = allExams.filter(exam => {
+					return userResults[exam.courseId] && (userResults[exam.courseId].submittedAt || userResults[exam.courseId].examTakenAt);
+				});
+
+				if (!myExams || !myExams.length) {
+					scoresArea.innerHTML = '<div style="background:#fff;padding:16px;border-radius:8px;text-align:center;color:#999;">You have not taken any exams yet.</div>';
+					return;
+				}
+
+				let html = '<div style="display:grid;gap:12px;">';
+				myExams.forEach(exam => {
+					const examResult = userResults[exam.courseId];
+					const hasGrade = examResult.grade !== undefined && examResult.grade !== null;
+					const isSubjective = exam.type === 'subjective';
+
+					let scoreDisplay = '';
+					let statusColor = '#6b7280';
+					let statusText = 'No Grade Yet';
+
+					if (hasGrade) {
+						// Display the grade (letter or numeric)
+						const grade = examResult.grade;
+						const isNumeric = !isNaN(grade);
+						scoreDisplay = isNumeric ? `<div style="font-size:2.5rem;font-weight:700;color:#16a34a;margin:12px 0;">${grade}%</div>` : `<div style="font-size:2.5rem;font-weight:700;color:#16a34a;margin:12px 0;">${grade}</div>`;
+						statusColor = '#16a34a';
+						statusText = 'Graded';
+					} else if (isSubjective && examResult.submittedAt) {
+						statusColor = '#f59e0b';
+						statusText = 'Pending Grading';
+					}
+
+					html += `
+						<div style="background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+							<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+								<div>
+									<h4 style="margin:0;font-size:1.05rem;color:#1f2937;">${exam.name}</h4>
+									<p style="margin:4px 0 0 0;font-size:0.85rem;color:#999;">Course: ${exam.courseName || ''}</p>
+									<p style="margin:2px 0 0 0;font-size:0.85rem;color:#999;">Type: ${isSubjective ? 'Subjective (Manual Grading)' : 'Objective (Auto-Graded)'}</p>
+								</div>
+								<span style="background:${statusColor};color:#fff;padding:6px 12px;border-radius:4px;font-size:0.75rem;font-weight:600;">${statusText}</span>
+							</div>
+							${scoreDisplay}
+							<p style="margin:8px 0 0 0;font-size:0.9rem;color:#666;">
+								<strong>Taken:</strong> ${new Date(examResult.submittedAt || examResult.examTakenAt).toLocaleString()}
+							</p>
+							${hasGrade ? `<p style="margin:4px 0 0 0;font-size:0.9rem;color:#666;"><strong>Graded:</strong> ${new Date(examResult.gradedAt).toLocaleString()}</p>` : ''}
+							${isSubjective && examResult.submittedAt && !hasGrade ? `<p style="margin:4px 0 0 0;font-size:0.85rem;color:#f59e0b;">Your grade will appear here once your instructor completes grading.</p>` : ''}
+						</div>
+					`;
+				});
+				html += '</div>';
+				scoresArea.innerHTML = html;
+			}
+
+			const levelSelect = document.getElementById('levelSelect');
+			const adminSelect = document.getElementById('adminSelect');
+			const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			
+			// Populate admin dropdown with all admins
+			const admins = window.lmsApp && window.lmsApp.getAdmins && window.lmsApp.getAdmins();
+			if (admins) {
+				admins.forEach(a => {
+					const opt = document.createElement('option');
+					opt.value = a.email;
+					opt.textContent = a.name || (a.firstname + ' ' + (a.surname || ''));
+					adminSelect.appendChild(opt);
+				});
+			}
+
+			adminSelect.addEventListener('change', showExams);
+			levelSelect.addEventListener('change', showExams);
+
+			function showExams() {
+				const level = levelSelect.value;
+				const adminEmail = adminSelect.value;
+				const area = document.getElementById('examsArea');
+				area.innerHTML = '';
+
+				// Get all exams from all courses
+				let allExams = [];
+				const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+				if (courses) {
+					courses.forEach(c => {
+						const exams = window.lmsApp && window.lmsApp.getExamsByCourse && window.lmsApp.getExamsByCourse(c.id);
+						if (exams) {
+							allExams = allExams.concat(exams);
+						}
+					});
+				}
+
+				// Filter by level if selected
+				if (level) {
+					allExams = allExams.filter(e => e.level === level);
+				}
+
+				// Filter by admin if selected
+				if (adminEmail) {
+					allExams = allExams.filter(e => (e.adminEmail || '').toLowerCase() === adminEmail.toLowerCase());
+				}
+
+				if (!allExams || !allExams.length) {
+					area.innerHTML = '<p>No exams available with the selected filters.</p>';
+					return;
+				}
+
+				// Separate upcoming and active exams
+				const now = new Date();
+				const upcoming = allExams.filter(e => new Date(e.startTime) > now);
+				const active = allExams.filter(e => {
+					const start = new Date(e.startTime);
+					const end = new Date(e.endTime);
+					return start <= now && now <= end;
+				});
+
+				// Show Active Exams
+				if (active.length > 0) {
+					const activeSection = document.createElement('div');
+					activeSection.innerHTML = '<h3 style="color:#16a34a;margin-bottom:12px;">Active Exams</h3>';
+					active.forEach(exam => {
+						const card = createExamCard(exam);
+						activeSection.appendChild(card);
+					});
+					area.appendChild(activeSection);
+				}
+
+				// Show Upcoming Exams
+				if (upcoming.length > 0) {
+					const upcomingSection = document.createElement('div');
+					upcomingSection.innerHTML = '<h3 style="color:#2563eb;margin-bottom:12px;margin-top:24px;">Upcoming Exams</h3>';
+					upcoming.forEach(exam => {
+						const card = createExamCard(exam);
+						upcomingSection.appendChild(card);
+					});
+					area.appendChild(upcomingSection);
+				}
+
+				if (active.length === 0 && upcoming.length === 0) {
+					area.innerHTML = '<p>No exams available with the selected filters.</p>';
+				}
+			}
+
+			function createExamCard(exam) {
+				const card = document.createElement('div');
+				card.style.cssText = 'background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);margin-bottom:12px;';
+
+				const now = new Date();
+				const startTime = new Date(exam.startTime);
+				const endTime = new Date(exam.endTime);
+				
+				// Determine status
+				let status = 'Upcoming';
+				let statusColor = '#2563eb';
+				let countdown = '';
+				let canTake = false;
+				
+				if (startTime <= now && now <= endTime) {
+					status = 'Active';
+					statusColor = '#16a34a';
+					canTake = true;
+					const diff = endTime - now;
+					const hours = Math.floor(diff / (1000 * 60 * 60));
+					const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+					countdown = `<p style="margin:8px 0 0;font-size:0.9rem;color:#666;">Time remaining: <strong>${hours}h ${mins}m</strong></p>`;
+				} else if (startTime > now) {
+					const diff = startTime - now;
+					const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+					const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+					countdown = `<p style="margin:8px 0 0;font-size:0.9rem;color:#666;">Starts in: <strong>${days}d ${hours}h</strong></p>`;
+				}
+
+				const startStr = startTime.toLocaleString();
+				const endStr = endTime.toLocaleString();
+				const enrollmentCount = exam.enrolledStudents || 0;
+				const examType = exam.type === 'objective' ? 'Auto-Graded' : 'Manual Grading';
+				const levelInfo = exam.level ? ` | Level ${exam.level}` : '';
+				const deptInfo = exam.department ? ` | ${exam.department}` : '';
+
+				card.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+						<div>
+							<h4 style="margin:0;font-size:1.1rem;color:#1f2937;">${exam.name}</h4>
+							<div style="font-size:0.85rem;color:#999;margin-top:2px;">Type: ${examType}${levelInfo}${deptInfo}</div>
+						</div>
+						<span style="background:${statusColor};color:#fff;padding:4px 12px;border-radius:4px;font-size:0.75rem;font-weight:600;">${status}</span>
+					</div>
+					<p style="margin:4px 0;font-size:0.9rem;color:#666;"><strong>Course:</strong> ${exam.courseName || ''}</p>
+					<p style="margin:4px 0;font-size:0.9rem;color:#666;"><strong>Admin:</strong> ${exam.adminName || exam.adminEmail}</p>
+					<p style="margin:4px 0;font-size:0.9rem;color:#666;"><strong>Enrolled Students:</strong> ${enrollmentCount}</p>
+					<p style="margin:4px 0;font-size:0.85rem;color:#999;"><strong>Start:</strong> ${startStr}</p>
+					<p style="margin:4px 0;font-size:0.85rem;color:#999;"><strong>End:</strong> ${endStr}</p>
+					${countdown}
+					${canTake ? `<button class="takeExamBtn" data-exam-id="${exam.id}" style="margin-top:12px;padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;">Take Exam</button>` : ''}
+				`;
+
+				if (canTake && exam.type === 'objective') {
+					const takeBtn = card.querySelector('.takeExamBtn');
+					takeBtn.addEventListener('click', function () {
+						takeObjectiveExam(exam);
+					});
+				}
+
+				if (canTake && exam.type === 'subjective') {
+					const takeBtn = card.querySelector('.takeExamBtn');
+					takeBtn.addEventListener('click', function () {
+						takeSubjectiveExam(exam);
+					});
+				}
+
+				return card;
+			}
+
+			function takeObjectiveExam(exam) {
+				const area = document.getElementById('examsArea');
+				area.innerHTML = '';
+
+				const container = document.createElement('div');
+				container.style.cssText = 'background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);';
+
+				const header = document.createElement('h3');
+				header.textContent = exam.name;
+				header.style.marginTop = '0';
+				container.appendChild(header);
+
+				const form = document.createElement('form');
+				const questions = exam.questions || [];
+
+				if (!questions.length) {
+					container.innerHTML += '<p style="color:#ef4444;">No questions found for this exam.</p>';
+					area.appendChild(container);
+					return;
+				}
+
+				questions.forEach((q, idx) => {
+					const qDiv = document.createElement('div');
+					qDiv.style.cssText = 'margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:6px;';
+					let html = `<p style="font-weight:600;margin:0 0 12px 0;"><strong>${idx + 1}. ${q.text}</strong></p>`;
+					(q.options || []).forEach((opt, oi) => {
+						html += `<label style="display:block;margin:8px 0;"><input type="radio" name="q${idx}" value="${oi}"> ${opt}</label>`;
+					});
+					qDiv.innerHTML = html;
+					form.appendChild(qDiv);
+				});
+
+				const submitBtn = document.createElement('button');
+				submitBtn.type = 'button';
+				submitBtn.textContent = 'Submit Exam';
+				submitBtn.style.cssText = 'padding:10px 20px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;width:100%;';
+				submitBtn.addEventListener('click', function () {
+					const answers = [];
+					questions.forEach((q, idx) => {
+						const selected = form.querySelector(`input[name="q${idx}"]:checked`);
+						answers.push(selected ? parseInt(selected.value, 10) : -1);
+					});
+
+					// Grade the exam
+					const result = window.lmsApp && window.lmsApp.gradeObjectiveExam ? window.lmsApp.gradeObjectiveExam(exam, answers) : null;
+					if (!result) {
+						alert('Failed to grade exam');
+						return;
+					}
+
+					// Save result to student records
+					const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+					if (user) {
+						const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+						results[user.username] = results[user.username] || {};
+						results[user.username][exam.courseId] = results[user.username][exam.courseId] || { enrolledAt: Date.now(), completedLessons: 0 };
+						results[user.username][exam.courseId].score = result.percentage;
+						results[user.username][exam.courseId].examTakenAt = Date.now();
+						results[user.username][exam.courseId].examType = 'objective';
+						localStorage.setItem('lms_results', JSON.stringify(results));
+					}
+
+					// Show result based on visibility setting
+					if (exam.showGradesImmediately !== false) {
+						// Show immediate result
+						area.innerHTML = `
+							<div style="background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:center;">
+								<h3 style="color:#16a34a;margin-top:0;">Exam Submitted!</h3>
+								<div style="font-size:2rem;font-weight:700;color:#16a34a;margin:20px 0;">${result.percentage}%</div>
+								<div style="font-size:1.1rem;margin:12px 0;"><strong>${result.score}/${result.total}</strong> correct answers</div>
+								<p style="color:#666;">Your score has been recorded. Thank you for taking the exam!</p>
+								<button id="backToDashboardBtn" style="padding:10px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:12px;">Back to Dashboard</button>
+							</div>
+						`;
+					} else {
+						// Hide result, show pending message
+						area.innerHTML = `
+							<div style="background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:center;">
+								<h3 style="color:#16a34a;margin-top:0;">Exam Submitted!</h3>
+								<p style="color:#666;">Your exam has been submitted and is awaiting instructor review.</p>
+								<p style="color:#999;font-size:0.9rem;">Your grade will be available once the instructor reviews and releases your results.</p>
+								<button id="backToDashboardBtn" style="padding:10px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:12px;">Back to Dashboard</button>
+							</div>
+						`;
+					}
+
+					document.getElementById('backToDashboardBtn').addEventListener('click', function () {
+						window.location.href = 'dashboard.html';
+					});
+				});
+
+				form.appendChild(submitBtn);
+				container.appendChild(form);
+				area.appendChild(container);
+			}
+
+			function takeSubjectiveExam(exam) {
+				const area = document.getElementById('examsArea');
+				area.innerHTML = '';
+
+				const container = document.createElement('div');
+				container.style.cssText = 'background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);';
+
+				const header = document.createElement('h3');
+				header.textContent = exam.name;
+				header.style.marginTop = '0';
+				container.appendChild(header);
+
+				// Display exam paper image if available
+				if (exam.paperImage) {
+					const paperDiv = document.createElement('div');
+					paperDiv.style.cssText = 'margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:6px;';
+					paperDiv.innerHTML = `
+						<p style="font-weight:600;margin:0 0 12px 0;">Exam Paper:</p>
+						<img src="${exam.paperImage}" style="max-width:100%;border-radius:6px;">
+					`;
+					container.appendChild(paperDiv);
+				} else {
+					const noteDiv = document.createElement('div');
+					noteDiv.style.cssText = 'margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:6px;';
+					noteDiv.innerHTML = '<p style="color:#666;">No exam paper image provided. Contact your instructor for exam details.</p>';
+					container.appendChild(noteDiv);
+				}
+
+				// Instructions
+				const instructionsDiv = document.createElement('div');
+				instructionsDiv.style.cssText = 'margin-bottom:20px;padding:12px;background:#e0f2fe;border-radius:6px;border-left:4px solid #0284c7;';
+				instructionsDiv.innerHTML = `
+					<p style="margin:0;font-weight:600;color:#0284c7;">Instructions:</p>
+					<p style="margin:8px 0 0 0;color:#0369a1;">Complete your exam as instructed in the paper above. Your submission will be recorded and graded by your instructor.</p>
+				`;
+				container.appendChild(instructionsDiv);
+
+				// Submission buttons
+				const btnDiv = document.createElement('div');
+				btnDiv.style.cssText = 'display:flex;gap:8px;';
+
+				const submitBtn = document.createElement('button');
+				submitBtn.type = 'button';
+				submitBtn.textContent = 'Mark as Submitted';
+				submitBtn.style.cssText = 'flex:1;padding:10px 20px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;';
+				submitBtn.addEventListener('click', function () {
+					// Save submission record
+					const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+					if (user) {
+						const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+						results[user.username] = results[user.username] || {};
+						results[user.username][exam.courseId] = results[user.username][exam.courseId] || { enrolledAt: Date.now(), completedLessons: 0 };
+						results[user.username][exam.courseId].submittedAt = Date.now();
+						results[user.username][exam.courseId].examType = 'subjective';
+						localStorage.setItem('lms_results', JSON.stringify(results));
+					}
+
+					// Show confirmation
+					area.innerHTML = `
+						<div style="background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:center;">
+							<h3 style="color:#16a34a;margin-top:0;">Exam Submitted!</h3>
+							<p style="color:#666;">Your exam has been submitted and will be reviewed by your instructor.</p>
+							<p style="color:#999;font-size:0.9rem;">Your grade will be available once the instructor completes grading.</p>
+							<button id="backToDashboardBtn" style="padding:10px 20px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:12px;">Back to Dashboard</button>
+						</div>
+					`;
+
+					document.getElementById('backToDashboardBtn').addEventListener('click', function () {
+						window.location.href = 'dashboard.html';
+					});
+				});
+
+				const cancelBtn = document.createElement('button');
+				cancelBtn.type = 'button';
+				cancelBtn.textContent = 'Cancel';
+				cancelBtn.style.cssText = 'padding:10px 20px;background:#6b7280;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;';
+				cancelBtn.addEventListener('click', function () {
+					showExams();
+				});
+
+				btnDiv.appendChild(submitBtn);
+				btnDiv.appendChild(cancelBtn);
+				container.appendChild(btnDiv);
+				area.appendChild(container);
+			}
+
+			// Initial display of all exams
+			showExams();
+
+			// Menu toggle
+			const menuToggle = document.getElementById('menuToggle');
+			const menuDropdown = document.getElementById('menuDropdown');
+			const headerMenu = document.getElementById('headerMenu');
+			
+			menuToggle.addEventListener('click', function (e) {
+				e.stopPropagation();
+				headerMenu.classList.toggle('open');
+				menuToggle.setAttribute('aria-expanded', headerMenu.classList.contains('open') ? 'true' : 'false');
+			});
+
+			document.addEventListener('click', function (ev) {
+				if (!headerMenu.contains(ev.target)) {
+					headerMenu.classList.remove('open');
+					menuToggle.setAttribute('aria-expanded', 'false');
+				}
+			});
+
+			// Dark mode toggle
+			const darkModeToggle = document.getElementById('darkModeToggle');
+			const prefersDark = localStorage.getItem('lms_dark_mode') === 'true';
+			if (prefersDark) {
+				document.documentElement.setAttribute('data-theme', 'dark');
+				darkModeToggle.textContent = '☀️ Light Mode';
+			}
+
+			darkModeToggle.addEventListener('click', function (e) {
+				e.preventDefault();
+				const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+				if (isDark) {
+					document.documentElement.removeAttribute('data-theme');
+					localStorage.setItem('lms_dark_mode', 'false');
+					darkModeToggle.textContent = '🌙 Dark Mode';
+				} else {
+					document.documentElement.setAttribute('data-theme', 'dark');
+					localStorage.setItem('lms_dark_mode', 'true');
+					darkModeToggle.textContent = '☀️ Light Mode';
+				}
+			});
+
+			// Logout
+			document.getElementById('logoutLink').addEventListener('click', function (e) {
+				e.preventDefault();
+				window.lmsAuth && window.lmsAuth.logout();
+			});
+		</script>
+	</body>
+</html>
+

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>LASU LMS - Student Registration</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="login-section">
+        <div class="login-container">
+            <h2>LASU LMS - Student Registration</h2>
+
+            <label for="surname">Surname</label>
+            <input id="surname" type="text" placeholder="e.g. Adebayo" required>
+
+            <label for="firstname">First Name</label>
+            <input id="firstname" type="text" placeholder="e.g. Chukwudi" required>
+
+            <label for="matric">Matric Number</label>
+            <input id="matric" type="text" placeholder="e.g. 190805001" required>
+
+            <label for="schoolemail">Email</label>
+            <input id="schoolemail" type="email" placeholder="e.g. adebayochukwudi@gmail.com">
+
+            <label for="password">Password</label>
+            <input id="password" type="password" placeholder="Choose a strong password" required>
+
+            <label for="confirmPassword">Confirm Password</label>
+            <input id="confirmPassword" type="password" placeholder="Repeat password" required>
+
+            <button id="signupBtn" class="btn">Create Account</button>
+
+            <p class="signup-text"><a href="login.html">Already have an account? Login here</a></p>
+            <p class="signup-text"><a href="homepage.html">Back to Home</a></p>
+        </div>
+    </main>
+
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+    <script src="toast.js"></script>
+    <script>
+        const supabase = window.supabase.createClient(
+            "https://mpqzzmekoptauosqkekj.supabase.co",
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA"
+        );
+    </script>
+
+    <!-- SIGNUP SCRIPT WITH PASSWORD -->
+    <script>
+        document.getElementById('signupBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('signupBtn');
+
+            const surname = document.getElementById('surname').value.trim();
+            const firstname = document.getElementById('firstname').value.trim();
+            const rawMatric = document.getElementById('matric').value.trim();
+            const matric = rawMatric.replace(/[^0-9a-zA-Z]/g, '');
+            const schoolemail = document.getElementById('schoolemail').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            // Validation
+            if (!surname || !firstname || !matric || !password) {
+                window.showToast('Please fill all required fields','error');
+                return;
+            }
+            if (password !== confirmPassword) {
+                window.showToast('Passwords do not match!','error');
+                return;
+            }
+            if (password.length < 4) {
+                window.showToast('Password must be at least 4 characters','error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Creating account...';
+
+            try {
+                // Check if matric already exists
+                const { data: existing } = await supabase
+                    .from('students')
+                    .select('matric')
+                    .eq('matric', matric);
+
+                if (existing && existing.length > 0) {
+                    window.showToast('This Matric Number is already registered!','error');
+                    btn.disabled = false;
+                    btn.textContent = 'Create Account';
+                    return;
+                }
+
+                // Create new student with password
+                const { error } = await supabase
+                    .from('students')
+                    .insert({
+                        surname: surname,
+                        firstname: firstname,
+                        matric: matric,
+                        schoolemail: schoolemail || null,
+                        password: password
+                    });
+
+                if (error) throw error;
+
+                window.showToast('Account created successfully! You can now log in.','success');
+                setTimeout(()=> window.location.href = 'login.html', 900);
+
+            } catch (err) {
+                console.error(err);
+                window.showToast('Signup failed: ' + (err.message || ''),'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create Account';
+            }
+        });
+    </script>
+</body>
+</html>

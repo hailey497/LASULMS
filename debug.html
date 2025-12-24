@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<title>Debug - Check Exams</title>
+</head>
+<body>
+	<h1>Debug Console</h1>
+	<button onclick="checkExams()">Check Exams</button>
+	<button onclick="clearAllData()">Clear All Data</button>
+	<button onclick="seedAll()">Seed All Data</button>
+	<pre id="output"></pre>
+
+	<script src="app.js"></script>
+	<script>
+		function checkExams() {
+			const output = document.getElementById('output');
+			const admins = JSON.parse(localStorage.getItem('lms_admins') || '[]');
+			const courses = JSON.parse(localStorage.getItem('lms_courses') || '[]');
+			const exams = JSON.parse(localStorage.getItem('lms_exams') || '[]');
+
+			output.innerHTML = `
+ADMINS (${admins.length}):
+${JSON.stringify(admins, null, 2)}
+
+COURSES (${courses.length}):
+${JSON.stringify(courses, null, 2)}
+
+EXAMS (${exams.length}):
+${JSON.stringify(exams, null, 2)}
+			`;
+		}
+
+		function clearAllData() {
+			localStorage.clear();
+			alert('All data cleared!');
+			checkExams();
+		}
+
+		function seedAll() {
+			window.lmsApp && window.lmsApp.seedAdmins && window.lmsApp.seedAdmins();
+			window.lmsApp && window.lmsApp.seedExams && window.lmsApp.seedExams();
+			alert('Data seeded!');
+			checkExams();
+		}
+
+		// Auto check on load
+		window.addEventListener('load', checkExams);
+	</script>
+</body>
+</html>

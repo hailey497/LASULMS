@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Assignments — Choose Instructor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <div id="profileSection" class="profile" aria-hidden="true"></div>
+      <h1 class="brand">Assignments</h1>
+      <div id="headerMenu" class="header-menu"></div>
+    </div>
+  </header>
+
+  <main class="container dashboard-layout">
+    <aside class="sidebar" aria-label="Primary">
+      <nav class="sidebar-nav">
+        <ul>
+          <li><a href="dashboard.html">Back to Dashboard</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <section class="dashboard-main">
+      <h2>Choose an Instructor</h2>
+      <p>Select your level/year and an instructor to view assignments.</p>
+
+      <!-- Level Selection -->
+      <div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;">
+        <label style="display:block;margin-bottom:8px;font-weight:600;">Select Your Level/Year:</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="levelBtn100" class="level-btn" data-level="100" style="padding:8px 16px;background:#e6f0ff;color:#1e40af;border:2px solid #1e40af;border-radius:6px;cursor:pointer;font-weight:600;">100 Level</button>
+          <button id="levelBtn200" class="level-btn" data-level="200" style="padding:8px 16px;background:#f0fdf4;color:#16a34a;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">200 Level</button>
+          <button id="levelBtn300" class="level-btn" data-level="300" style="padding:8px 16px;background:#fef3c7;color:#92400e;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">300 Level</button>
+          <button id="levelBtn400" class="level-btn" data-level="400" style="padding:8px 16px;background:#fecaca;color:#dc2626;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">400 Level</button>
+          <button id="levelBtn500" class="level-btn" data-level="500" style="padding:8px 16px;background:#f3e8ff;color:#a855f7;border:2px solid #e5e7eb;border-radius:6px;cursor:pointer;font-weight:600;">500 Level</button>
+        </div>
+      </div>
+
+      <!-- Course Selection -->
+      <div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;display:none;" id="courseSelectionDiv">
+        <label style="display:block;margin-bottom:8px;font-weight:600;">Select a Course:</label>
+        <select id="courseSelect" style="padding:8px 12px;border:2px solid #d1d5db;border-radius:6px;font-size:0.95rem;cursor:pointer;width:100%;max-width:300px;">
+          <option value="">-- Choose a course --</option>
+        </select>
+      </div>
+
+      <div id="adminsList" class="courses-grid"></div>
+
+      <div id="assignmentsArea" style="margin-top:18px;"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    window.lmsAuth && window.lmsAuth.requireAuth();
+    window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+    window.lmsApp && window.lmsApp.seedAssignments && window.lmsApp.seedAssignments();
+
+    let selectedLevel = null;
+    let selectedCourse = null;
+
+    // wire level buttons
+    document.querySelectorAll('.level-btn').forEach(btn => {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.level-btn').forEach(b => b.style.borderColor = '#e5e7eb');
+        this.style.borderColor = this.getAttribute('data-level') === '100' ? '#1e40af' : 
+                                 this.getAttribute('data-level') === '200' ? '#16a34a' :
+                                 this.getAttribute('data-level') === '300' ? '#92400e' : '#dc2626';
+        selectedLevel = this.getAttribute('data-level');
+        populateCourses();
+        renderAdmins();
+      });
+    });
+
+    function populateCourses() {
+      const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+      const select = document.getElementById('courseSelect');
+      const div = document.getElementById('courseSelectionDiv');
+      select.innerHTML = '<option value="">-- Choose a course --</option>';
+      if (courses && courses.length) {
+        courses.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.title;
+          select.appendChild(opt);
+        });
+        div.style.display = 'block';
+        select.addEventListener('change', function () {
+          selectedCourse = this.value;
+          renderAdmins();
+        });
+      } else {
+        div.style.display = 'none';
+      }
+    }
+
+    function renderAdmins() {
+      const container = document.getElementById('adminsList');
+      container.innerHTML = '';
+      if (!selectedLevel) {
+        container.innerHTML = '<p style="color:#999;">Please select a level/year above to view assignments.</p>';
+        return;
+      }
+      const admins = window.lmsApp.getAdmins();
+      if (!admins || !admins.length) {
+        container.innerHTML = '<p>No instructors found.</p>';
+        return;
+      }
+      const adminsToShow = admins;
+
+      adminsToShow.forEach(a => {
+        const card = document.createElement('div');
+        card.className = 'course-card';
+        const name = a.name || ((a.firstname || '') + ' ' + (a.surname || '')).trim() || a.email;
+        card.innerHTML = `
+          <h3>${name}</h3>
+          <p>${a.email}</p>
+          <div class="course-actions">
+            <button class="btn" data-email="${a.email}">View Assignments</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll('button[data-email]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const email = this.getAttribute('data-email');
+          showAssignmentsForAdmin(email);
+        });
+      });
+    }
+
+    function showAssignmentsForAdmin(email) {
+      const area = document.getElementById('assignmentsArea');
+      area.innerHTML = '<h3>Assignments</h3>';
+      // Collect global assignments (from lms_assignments)
+      let items = window.lmsApp.getAssignmentsByAdminAndLevel(email, selectedLevel) || [];
+      // Also aggregate any per-course materials that look like assignments
+      const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses() || [];
+      const normalizedEmail = (email || '').toLowerCase();
+      courses.forEach(c => {
+        if ((c.ownerEmail || '').toLowerCase() !== normalizedEmail) return;
+        if (selectedLevel && c.level && String(c.level) !== String(selectedLevel)) return;
+        (c.materials || []).forEach(m => {
+          const looksLikeAssignment = m.isAssignment || (m.type && (m.type === 'assignment' || m.type === 'document' || m.type === 'pdf' || m.type === 'file')) || (/assign/i.test(m.title || '') || /assignment/i.test(m.description || ''));
+          if (!looksLikeAssignment) return;
+          items.push({
+            id: m.id || ('mat-' + (Date.now() + Math.floor(Math.random()*1000))),
+            title: m.title || ('Assignment for ' + (c.title || 'Course')),
+            description: m.description || '',
+            dueAt: m.dueAt || null,
+            courseId: c.id,
+            adminEmail: normalizedEmail,
+            source: 'course-material'
+          });
+        });
+      });
+
+      if (selectedCourse) {
+        items = (items || []).filter(a => a.courseId === selectedCourse);
+      }
+
+      if (!items || !items.length) {
+        area.innerHTML += '<p>No assignments for this instructor/course yet.</p>';
+        return;
+      }
+
+      // Sort by due date if available
+      items.sort((a,b) => {
+        if (!a.dueAt && !b.dueAt) return 0;
+        if (!a.dueAt) return 1;
+        if (!b.dueAt) return -1;
+        return new Date(a.dueAt) - new Date(b.dueAt);
+      });
+
+      const list = document.createElement('div');
+      list.className = 'courses-grid';
+      items.forEach(it => {
+        const div = document.createElement('div');
+        div.className = 'course-card';
+        const due = it.dueAt ? new Date(it.dueAt).toLocaleString() : 'No due date';
+        const sourceBadge = it.source === 'course-material' ? '<span style="background:#f3f4f6;color:#374151;padding:4px 8px;border-radius:6px;font-size:0.75rem;margin-left:6px;">Course</span>' : '';
+        div.innerHTML = `
+          <h4 style="display:flex;align-items:center;justify-content:space-between;gap:8px;">${it.title}${sourceBadge}</h4>
+          <p>${it.description || ''}</p>
+          <p><small>Due: ${due}</small></p>
+          ${it.courseId ? `<a href="courseviewerpage.html?id=${it.courseId}" style="display:inline-block;padding:8px 10px;border-radius:6px;background:#0ea5e9;color:#fff;text-decoration:none;margin-top:8px;">Open Course</a>` : ''}
+        `;
+        list.appendChild(div);
+      });
+      area.appendChild(list);
+    }
+
+    renderAdmins();
+
+    // Re-render when assignments change (uploaded by admin)
+    window.addEventListener && window.addEventListener('lms:assignments-updated', function () {
+      try { renderAdmins(); const currentEmailBtn = document.querySelector('#adminsList button[data-email]'); if (currentEmailBtn) currentEmailBtn.click(); } catch (e) {}
+    });
+  </script>
+</body>
+</html>

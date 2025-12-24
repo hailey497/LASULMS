@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>LAS LMS - Notifications</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAS LMS</h1>
+				<div id="headerMenu" class="header-menu">
+					<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">☰</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="dashboard.html">Dashboard</a>
+						<a href="editprofilestudent.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="#" id="logoutLink" class="logout-link">Logout</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li><a href="dashboard.html">Back to Dashboard</a></li>
+					</ul>
+				</nav>
+			</aside>
+
+			<section class="dashboard-main">
+				<h2>Notifications</h2>
+				<p>View and manage all notifications from your instructors.</p>
+
+				<!-- Notification Filters -->
+				<div style="margin-bottom:20px;padding:12px;background:#f9fafb;border-radius:8px;border-left:4px solid #2563eb;">
+					<label style="display:block;margin-bottom:8px;font-weight:600;">Filter Notifications:</label>
+					<div style="display:flex;gap:12px;flex-wrap:wrap;">
+						<select id="levelFilter" style="padding:6px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:0.85rem;cursor:pointer;">
+							<option value="">-- All Levels --</option>
+							<option value="100">100 Level</option>
+							<option value="200">200 Level</option>
+							<option value="300">300 Level</option>
+							<option value="400">400 Level</option>
+							<option value="500">500 Level</option>
+						</select>
+						<select id="departmentFilter" style="padding:6px 10px;border:1px solid #d1d5db;border-radius:4px;font-size:0.85rem;cursor:pointer;">
+							<option value="">-- All Departments --</option>
+							<option value="CS">Computer Science</option>
+							<option value="ENG">Engineering</option>
+							<option value="BUS">Business</option>
+							<option value="SCI">Science</option>
+						</select>
+						<button id="clearFiltersBtn" style="padding:6px 12px;background:#f3f4f6;border:1px solid #d1d5db;border-radius:4px;font-size:0.85rem;cursor:pointer;font-weight:500;">Clear Filters</button>
+					</div>
+				</div>
+
+				<!-- Notifications List -->
+				<div id="notificationsList" style="margin-top:20px;"></div>
+			</section>
+		</main>
+
+		<script src="app.js"></script>
+		<script>
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+			window.lmsApp && window.lmsApp.seedNotifications && window.lmsApp.seedNotifications();
+
+			const levelFilter = document.getElementById('levelFilter');
+			const departmentFilter = document.getElementById('departmentFilter');
+			const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+			const notificationsList = document.getElementById('notificationsList');
+
+			function renderNotifications() {
+				const level = levelFilter.value;
+				const department = departmentFilter.value;
+
+				let notifications = window.lmsApp && window.lmsApp.getNotifications && window.lmsApp.getNotifications() || [];
+
+				// Filter by level and/or department
+				notifications = notifications.filter(n => {
+					if (level && department) {
+						const levelMatch = n.isGeneral || n.level === level;
+						const deptMatch = n.isGeneral || n.department === department;
+						return levelMatch && deptMatch;
+					} else if (level) {
+						return n.isGeneral || n.level === level;
+					} else if (department) {
+						return n.isGeneral || n.department === department;
+					}
+					return true;
+				});
+
+				notificationsList.innerHTML = '';
+
+				if (!notifications || notifications.length === 0) {
+					notificationsList.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">No notifications available.</p>';
+					return;
+				}
+
+				// Sort by most recent first
+				notifications.sort((a, b) => b.createdAt - a.createdAt);
+
+				// Separate urgent and regular
+				const urgent = notifications.filter(n => n.isUrgent);
+				const regular = notifications.filter(n => !n.isUrgent);
+
+				// Render urgent notifications first
+				if (urgent.length > 0) {
+					const urgentHeader = document.createElement('h3');
+					urgentHeader.textContent = '⚠️ Urgent Messages';
+					urgentHeader.style.cssText = 'color:#dc2626;margin-bottom:12px;margin-top:0;';
+					notificationsList.appendChild(urgentHeader);
+
+					urgent.forEach(notif => {
+						const card = createNotificationCard(notif);
+						notificationsList.appendChild(card);
+					});
+				}
+
+				// Render regular notifications/messages from instructors
+				if (regular.length > 0) {
+					const regularHeader = document.createElement('h3');
+					regularHeader.textContent = 'Messages from Instructors';
+					regularHeader.style.cssText = 'color:#1f2937;margin-bottom:12px;margin-top:' + (urgent.length > 0 ? '24' : '0') + 'px;';
+					notificationsList.appendChild(regularHeader);
+
+					regular.forEach(notif => {
+						const card = createNotificationCard(notif);
+						notificationsList.appendChild(card);
+					});
+				}
+
+				// Mark all displayed notifications as read
+				notifications.forEach(notif => {
+					window.lmsApp && window.lmsApp.markNotificationAsRead && window.lmsApp.markNotificationAsRead(notif.id);
+				});
+
+				// Update badge on parent page
+				updateNotificationBadge();
+			}
+
+			function createNotificationCard(notif) {
+				const card = document.createElement('div');
+				card.style.cssText = 'background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);margin-bottom:12px;border-left:4px solid ' + (notif.isUrgent ? '#dc2626' : '#2563eb') + ';';
+
+				const createdDate = new Date(notif.createdAt).toLocaleString();
+				const adminName = notif.adminName || notif.adminEmail;
+				const levelBadge = notif.level ? `<span style="background:#e0e7ff;color:#4338ca;padding:2px 8px;border-radius:3px;font-size:0.75rem;margin-right:8px;">${notif.level} Level</span>` : '';
+				const deptBadge = notif.department ? `<span style="background:#fce7f3;color:#be185d;padding:2px 8px;border-radius:3px;font-size:0.75rem;margin-right:8px;">${notif.department}</span>` : '';
+				const generalBadge = notif.isGeneral ? '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:3px;font-size:0.75rem;margin-right:8px;">All Levels</span>' : '';
+
+				card.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+						<div>
+							<h4 style="margin:0;font-size:1rem;color:#1f2937;">${adminName}</h4>
+							<p style="margin:4px 0;font-size:0.85rem;color:#666;">${createdDate}</p>
+						</div>
+						<button data-id="${notif.id}" class="delete-notif-btn" style="background:#fee2e2;color:#dc2626;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:0.85rem;font-weight:500;">Delete</button>
+					</div>
+					<p style="margin:12px 0 8px;color:#1f2937;line-height:1.5;">${notif.message}</p>
+					<div style="display:flex;gap:8px;margin-top:8px;">
+						${levelBadge}${deptBadge}${generalBadge}
+					</div>
+				`;
+
+				const deleteBtn = card.querySelector('.delete-notif-btn');
+				deleteBtn.addEventListener('click', function () {
+					window.lmsApp && window.lmsApp.deleteNotification && window.lmsApp.deleteNotification(notif.id);
+					renderNotifications();
+				});
+
+				return card;
+			}
+
+			function updateNotificationBadge() {
+				const notifications = window.lmsApp && window.lmsApp.getUrgentNotifications && window.lmsApp.getUrgentNotifications() || [];
+				const unreadCount = notifications.filter(n => !n.read).length;
+				// This would update badge in parent window if available
+				try {
+					if (window.opener) {
+						const badge = window.opener.document.getElementById('notificationBadge');
+						if (badge && unreadCount > 0) {
+							badge.textContent = unreadCount;
+							badge.style.display = 'block';
+						} else if (badge) {
+							badge.style.display = 'none';
+						}
+					}
+				} catch (e) {}
+			}
+
+			levelFilter.addEventListener('change', renderNotifications);
+			departmentFilter.addEventListener('change', renderNotifications);
+			clearFiltersBtn.addEventListener('click', function () {
+				levelFilter.value = '';
+				departmentFilter.value = '';
+				renderNotifications();
+			});
+
+			// Listen for real-time updates when admin posts new messages
+			window.addEventListener && window.addEventListener('lms:notifications-updated', function () {
+				try { renderNotifications(); } catch (e) {}
+			});
+
+			// Initial render
+			renderNotifications();
+		</script>
+	</body>
+</html>

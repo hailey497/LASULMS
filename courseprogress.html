@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>Manage Courses — Admin</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAS LMS - Manage Courses</h1>
+				<div id="headerMenu" class="header-menu">
+					<!-- Visible logout button placed where the toggle used to be -->
+					<button id="logoutTopBtn" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;margin-right:12px;">Logout</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="admindashboard.html">Admin Dashboard</a>
+						<a href="editprofilestudent.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="#" id="logoutLink" class="logout-link">Logout</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li><a href="admindashboard.html">← Back to Admin Dashboard</a></li>
+					</ul>
+				</nav>
+			</aside>
+
+			<section class="dashboard-main">
+				<h2>Manage Courses</h2>
+				<p>Create and manage courses that will be displayed on the student dashboard.</p>
+
+				<!-- Add New Course Form -->
+				<div style="margin-bottom:30px;padding:20px;background:#f0fdf4;border-radius:8px;border:2px solid #16a34a;">
+					<h3 style="margin-top:0;color:#166534;">Add New Course</h3>
+					
+					<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px;">
+						<div>
+							<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Course Title *</label>
+							<input type="text" id="courseTitle" placeholder="e.g., Introduction to JavaScript" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;box-sizing:border-box;">
+						</div>
+						<div>
+							<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Course Code *</label>
+							<input type="text" id="courseCode" placeholder="e.g., CS101" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;box-sizing:border-box;">
+						</div>
+					</div>
+
+					<div style="margin-bottom:16px;">
+						<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Course Description *</label>
+						<textarea id="courseDesc" placeholder="Brief description of the course..." style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;min-height:80px;box-sizing:border-box;"></textarea>
+					</div>
+
+					<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:16px;">
+						<div>
+							<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Number of Lessons *</label>
+							<input type="number" id="courseLessons" placeholder="8" min="1" value="8" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;box-sizing:border-box;">
+						</div>
+						<div>
+							<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Level *</label>
+							<select id="courseLevel" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;box-sizing:border-box;">
+								<option value="">-- Select Level --</option>
+								<option value="100">100 Level</option>
+								<option value="200">200 Level</option>
+								<option value="300">300 Level</option>
+								<option value="400">400 Level</option>
+								<option value="500">500 Level</option>
+							</select>
+						</div>
+						<div>
+							<label style="display:block;margin-bottom:6px;font-weight:600;font-size:0.9rem;">Department</label>
+							<input type="text" id="courseDepartment" placeholder="e.g., Computer Science" style="width:100%;padding:10px;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem;box-sizing:border-box;">
+						</div>
+					</div>
+
+					<button id="addCourseBtn" style="padding:10px 24px;background:#16a34a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:0.95rem;transition:background 0.3s;">
+						+ Add Course to Dashboard
+					</button>
+				</div>
+
+				<!-- Courses List -->
+				<div style="margin-top:24px;">
+					<h3>Courses on Dashboard</h3>
+					<div id="coursesList" class="courses-grid" style="margin-top:16px;"></div>
+				</div>
+
+				<!-- Course Materials Section (for courseprogress.html) -->
+				<section id="courseMaterials" style="margin-top:32px;">
+					<h2>Course Materials</h2>
+				</section>
+			</section>
+		</main>
+
+			<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+			<script src="./supabaseClient.js"></script>
+			<script>
+				// Quick readiness check for Supabase and wrapper
+				(function(){
+					setTimeout(function(){
+						console.log('Supabase available:', !!(window.Supabase || window.supabase), 'supabaseClient available:', !!(window.SupabaseClient || window.supabaseClient), 'client ready:', (window.SupabaseClient || window.supabaseClient) && (window.SupabaseClient || window.supabaseClient).ready);
+					}, 200);
+				})();
+			</script>
+			<script src="app.js"></script>
+		<script>
+			// Ensure admin is signed in
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			const user = window.lmsAuth && window.lmsAuth.currentUser();
+			if (!user || user.role !== 'admin') {
+				window.location.href = 'adminlogin.html';
+			}
+
+			// Initialize header profile area
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+
+			// Seed courses
+			window.lmsApp && window.lmsApp.seedCourses && window.lmsApp.seedCourses();
+
+			// Seed a small example course + material for demo if admin has no materials yet
+			function seedExampleMaterials() {
+				try {
+					const ownerEmail = (user && user.email) || '';
+					let all = window.lmsApp && window.lmsApp.getCourses ? window.lmsApp.getCourses() : JSON.parse(localStorage.getItem('lms_courses') || '[]');
+					// find if owner already has a course with materials
+					const hasMaterials = (all || []).some(c => (c.ownerEmail || '').toLowerCase() === (ownerEmail || '').toLowerCase() && (c.materials && c.materials.length));
+					if (hasMaterials) return;
+					// ensure the admin has at least one course
+					let myCourse = (all || []).find(c => (c.ownerEmail || '').toLowerCase() === (ownerEmail || '').toLowerCase());
+					if (!myCourse) {
+						myCourse = {
+							id: 'c' + Date.now(),
+							title: 'Example: Getting Started',
+							code: 'EX101',
+							desc: 'A short example course to demonstrate materials and steps.',
+							lessons: 3,
+							level: '100',
+							department: 'Demo',
+							createdAt: Date.now(),
+							ownerEmail: ownerEmail,
+							materials: []
+						};
+						all = all || [];
+						all.push(myCourse);
+					}
+					// Add a sample image material with one step if none exist
+					const placeholderImage = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=';
+					const sampleMat = {
+						id: 'm' + Date.now(),
+						title: 'Welcome Slide (Example)',
+						type: 'image',
+						description: 'Introductory slide to demonstrate materials and step-by-step progression.',
+						data: placeholderImage,
+						steps: [ { id: 's' + Date.now() + '_1', title: 'Read Introduction', content: 'Welcome to the example course. Read this introduction to get started.', media: null } ]
+					};
+					myCourse.materials = myCourse.materials || [];
+					if (!myCourse.materials.length) myCourse.materials.push(sampleMat);
+					localStorage.setItem('lms_courses', JSON.stringify(all));
+					console.log('Seeded example course and material for admin:', ownerEmail);
+				} catch (err) { console.error('seedExampleMaterials error', err); }
+			}
+
+			seedExampleMaterials();
+			let courses = window.lmsApp && window.lmsApp.getCoursesByAdmin && window.lmsApp.getCoursesByAdmin(user && user.email);
+
+			// Render courses list
+			function renderCoursesList() {
+				const container = document.getElementById('coursesList');
+				courses = window.lmsApp && window.lmsApp.getCoursesByAdmin && window.lmsApp.getCoursesByAdmin(user && user.email);
+				
+				if (!courses || !courses.length) {
+					container.innerHTML = '<p style="color:#999;">No courses added yet.</p>';
+					return;
+				}
+
+				let html = '';
+				courses.forEach(c => {
+					const enrolledCount = (window.lmsApp && window.lmsApp.getEnrolledStudents) ? window.lmsApp.getEnrolledStudents(c.id).length : 0;
+					const materialsCount = (c.materials || []).length;
+					html += `
+						<div class="course-card" style="display:flex;flex-direction:column;">
+								<h4 style="margin:0 0 6px;">${c.title} <span style="background:#eef2ff;color:#0f172a;border-radius:12px;padding:2px 8px;font-size:0.75rem;margin-left:8px;">${materialsCount} material${materialsCount!==1?'s':''}</span></h4>
+							<p style="margin:0 0 8px;color:#6b7280;font-size:0.9rem;"><strong>Code:</strong> ${c.code || 'N/A'}</p>
+							<p style="margin:0 0 8px;color:#4b5563;font-size:0.9rem;">${c.desc || ''}</p>
+							<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0;font-size:0.85rem;color:#666;">
+								<div><strong>Lessons:</strong> ${c.lessons || 8}</div>
+								<div><strong>Level:</strong> ${c.level || 'N/A'}</div>
+								<div><strong>Department:</strong> ${c.department || 'N/A'}</div>
+								<div><strong>Enrolled:</strong> ${enrolledCount}</div>
+								<div><strong>Created:</strong> ${new Date(c.createdAt).toLocaleDateString()}</div>
+							</div>
+							<div style="display:flex;gap:8px;margin-top:auto;padding-top:12px;">
+								<button class="btn view-students-btn" data-id="${c.id}" style="flex:1;padding:8px;font-size:0.85rem;">View Students</button>
+								<!-- materials button removed per request; Edit opens Materials manager -->
+								<button class="btn edit-course-btn" data-id="${c.id}" style="flex:1;padding:8px;font-size:0.85rem;">Edit</button>
+								<button class="btn delete-course-btn" data-id="${c.id}" style="flex:1;padding:8px;background:#dc2626;font-size:0.85rem;">Delete</button>
+							</div>
+						</div>
+					`;
+				});
+				container.innerHTML = html;
+
+				// Wire delete buttons
+				container.querySelectorAll('.delete-course-btn').forEach(btn => {
+					btn.addEventListener('click', function () {
+						const id = this.getAttribute('data-id');
+						if (confirm('Are you sure you want to delete this course? This cannot be undone.')) {
+							deleteCourse(id);
+						}
+					});
+				});
+
+
+				// Wire view students buttons
+				container.querySelectorAll('.view-students-btn').forEach(btn => {
+					btn.addEventListener('click', function () {
+						const id = this.getAttribute('data-id');
+						showStudentsModal(id);
+					});
+				});
+
+				// Wire materials buttons
+				container.querySelectorAll('.edit-course-btn').forEach(btn => {
+					btn.addEventListener('click', function () {
+						const id = this.getAttribute('data-id');
+						manageMaterialsModal(id);
+					});
+				});
+			}
+
+			function deleteCourse(courseId) {
+			 			const success = window.lmsApp && window.lmsApp.deleteCourseByAdmin && window.lmsApp.deleteCourseByAdmin(courseId, user && user.email);
+			 			if (!success) {
+			 				alert('Unable to delete this course. You can only delete courses you own.');
+			 				return;
+			 			}
+			 			renderCoursesList();
+			}
+
+			function editCourse(courseId) {
+				const course = courses.find(c => c.id === courseId);
+				if (!course) return;
+				
+				document.getElementById('courseTitle').value = course.title || '';
+				document.getElementById('courseCode').value = course.code || '';
+				document.getElementById('courseDesc').value = course.desc || '';
+				document.getElementById('courseLessons').value = course.lessons && Array.isArray(course.lessons) ? course.lessons.length : (course.lessons || 8);
+				document.getElementById('courseLevel').value = course.level || '';
+				document.getElementById('courseDepartment').value = course.department || '';
+				
+				document.getElementById('addCourseBtn').textContent = 'Update Course';
+				document.getElementById('addCourseBtn').setAttribute('data-edit-id', courseId);
+				
+				// Scroll to form
+				document.querySelector('h3').scrollIntoView({ behavior: 'smooth' });
+			}
+
+			// Add/Update course
+			document.getElementById('addCourseBtn').addEventListener('click', function () {
+				const title = document.getElementById('courseTitle').value.trim();
+				const code = document.getElementById('courseCode').value.trim();
+				const desc = document.getElementById('courseDesc').value.trim();
+				const lessons = parseInt(document.getElementById('courseLessons').value) || 8;
+				const level = document.getElementById('courseLevel').value.trim();
+				const department = document.getElementById('courseDepartment').value.trim();
+
+				if (!title || !code) {
+					alert('Please fill in all required fields (Title, Code).');
+					return;
+				}
+
+				const editId = this.getAttribute('data-edit-id');
+				let allCourses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+
+				if (editId) {
+					// Update existing course (ensure ownership)
+					const idx = allCourses.findIndex(c => c.id === editId && (c.ownerEmail || '').toLowerCase() === (user && user.email || '').toLowerCase());
+					if (idx === -1) {
+						alert('Unable to update this course. You may only update courses you own.');
+						return;
+					}
+					allCourses[idx] = {
+						...allCourses[idx],
+						title,
+						code,
+						desc,
+						lessons,
+						level,
+						department
+					};
+					this.removeAttribute('data-edit-id');
+					this.textContent = '+ Add Course to Dashboard';
+				} else {
+					// Add new course — assign ownerEmail to current admin
+					const newCourse = {
+						id: 'c' + Date.now(),
+						title,
+						code,
+						desc,
+						lessons,
+						level,
+						department,
+						createdAt: Date.now(),
+						ownerEmail: (user && user.email) || ''
+					};
+					allCourses.push(newCourse);
+				}
+
+				localStorage.setItem('lms_courses', JSON.stringify(allCourses));
+				
+				// Clear form
+				document.getElementById('courseTitle').value = '';
+				document.getElementById('courseCode').value = '';
+				document.getElementById('courseDesc').value = '';
+				document.getElementById('courseLessons').value = '8';
+				document.getElementById('courseLevel').value = '';
+				document.getElementById('courseDepartment').value = '';
+
+				alert('Course saved successfully!');
+				renderCoursesList();
+
+			});
+
+			// Initial render and optional pre-fill when navigated from admin dashboard (e.g., ?id=COURSE_ID)
+			renderCoursesList();
+			(function prefillFromQuery() {
+				try {
+					const params = new URLSearchParams(window.location.search);
+					const id = params.get('id');
+					if (id) {
+						// ensure we have the latest course list (try admin-specific then global fallback)
+						courses = (window.lmsApp && window.lmsApp.getCoursesByAdmin && window.lmsApp.getCoursesByAdmin(user && user.email)) || [];
+						// attempt to find locally; if not found, search all courses
+						let found = (courses || []).find(c => c.id === id);
+						if (!found) {
+							try {
+								const all = window.lmsApp && window.lmsApp.getCourses ? window.lmsApp.getCourses() : JSON.parse(localStorage.getItem('lms_courses') || '[]');
+								found = (all || []).find(c => c.id === id);
+								if (found) {
+									// if we found in global list, set courses to include it so editCourse can find it
+									courses = all.filter(c => (c.ownerEmail || '').toLowerCase() === (user && user.email || '').toLowerCase());
+									// also push found into courses if not present
+									if (!courses.find(x => x.id === found.id)) courses.push(found);
+								}
+							} catch (e) { console.warn('global course lookup failed', e); }
+						}
+						// small delay to ensure DOM is ready
+						setTimeout(() => {
+							try {
+								if (found) {
+									// directly populate form using existing editCourse logic
+									editCourse(id);
+								} else {
+									console.warn('Course id not found for prefill:', id);
+								}
+							} catch (e) { console.warn('prefill edit failed', e); }
+						}, 50);
+					}
+				} catch (e) { console.warn('prefillFromQuery error', e); }
+			})();
+			
+
+			// Students modal: show enrolled students for a course
+			function showStudentsModal(courseId) {
+				const students = window.lmsApp && window.lmsApp.getEnrolledStudents ? window.lmsApp.getEnrolledStudents(courseId) : [];
+				// build overlay
+				const existing = document.getElementById('studentsModalOverlay');
+				if (existing) existing.remove();
+				const overlay = document.createElement('div');
+				overlay.id = 'studentsModalOverlay';
+				overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
+				const modal = document.createElement('div');
+				modal.style.cssText = 'max-width:900px;width:100%;background:#fff;border-radius:8px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,0.2);max-height:90vh;overflow:auto;';
+				modal.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">Enrolled Students</h3><button id="closeStudentsModal" style="background:#f3f4f6;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;">Close</button></div>`;
+				if (!students || !students.length) {
+					modal.innerHTML += '<p>No students enrolled for this course yet.</p>';
+				} else {
+					students.forEach(s => {
+						const photo = s.photo ? `<img src="${s.photo}" style="width:64px;height:64px;border-radius:8px;object-fit:cover;">` : `<div style="width:64px;height:64px;border-radius:8px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e3a8a;">${(s.name||s.matric||'').split(' ').map(x=>x&&x[0]).filter(Boolean).slice(0,2).join('')}</div>`;
+						modal.innerHTML += `
+							<div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:6px;background:#fff;border:1px solid #eef2f7;margin-bottom:10px;">
+								<div style="flex:0 0 64px;">${photo}</div>
+								<div style="flex:1;">
+									<div style="font-weight:700;">${s.name}</div>
+									<div style="font-size:0.9rem;color:#6b7280;">Matric: ${s.matric}</div>
+									<div style="font-size:0.85rem;color:#6b7280;">Score: ${s.score !== null ? s.score + '%' : 'N/A'}</div>
+								</div>
+								<div style="display:flex;flex-direction:column;gap:8px;">
+									<button class="btn view-id-btn" data-matric="${s.matric}">Show ID Card</button>
+								</div>
+							</div>`;
+					});
+				}
+				overlay.appendChild(modal);
+				document.body.appendChild(overlay);
+
+				document.getElementById('closeStudentsModal').addEventListener('click', () => overlay.remove());
+
+				// Wire ID buttons
+				overlay.querySelectorAll('.view-id-btn').forEach(btn => {
+					btn.addEventListener('click', function () {
+						const matric = this.getAttribute('data-matric');
+						const students = window.lmsApp && window.lmsApp.getEnrolledStudents ? window.lmsApp.getEnrolledStudents(courseId) : [];
+						const s = students.find(x => x.matric === matric);
+						if (s) showStudentIDModal(s);
+					});
+				});
+			}
+
+			function showStudentIDModal(student) {
+				const existing = document.getElementById('studentIdModalOverlay');
+				if (existing) existing.remove();
+				const overlay = document.createElement('div');
+				overlay.id = 'studentIdModalOverlay';
+				overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;';
+				const card = document.createElement('div');
+				card.style.cssText = 'width:420px;background:#fff;border-radius:10px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,0.2);font-family:sans-serif;';
+				const photo = student.photo ? `<img src="${student.photo}" style="width:96px;height:96px;border-radius:8px;object-fit:cover;">` : `<div style="width:96px;height:96px;border-radius:8px;background:#eef2ff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1e3a8a;">${(student.name||student.matric||'').split(' ').map(x=>x&&x[0]).filter(Boolean).slice(0,2).join('')}</div>`;
+				card.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+						<h3 style="margin:0;">Student ID Card</h3>
+						<button id="closeStudentId" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Close</button>
+					</div>
+					<div style="display:flex;gap:12px;align-items:center;">
+						<div style="flex:0 0 100px;text-align:center;">${photo}</div>
+						<div style="flex:1;">
+							<div style="font-size:1.05rem;font-weight:700;color:#0f172a;">${student.name}</div>
+							<div style="color:#475569;margin-top:6px;">Matric: <strong>${student.matric}</strong></div>
+							<div style="color:#475569;margin-top:6px;">Email: ${student.email || 'N/A'}</div>
+							<div style="color:#475569;margin-top:6px;">Enrolled: ${new Date(student.enrolledAt).toLocaleDateString()}</div>
+						</div>
+					</div>
+				`;
+				overlay.appendChild(card);
+				document.body.appendChild(overlay);
+				document.getElementById('closeStudentId').addEventListener('click', () => overlay.remove());
+			}
+
+			// Manage course materials (admin) and step-by-step preview
+			function manageMaterialsModal(courseId) {
+				const existing = document.getElementById('materialsModalOverlay');
+				if (existing) existing.remove();
+				const overlay = document.createElement('div');
+				overlay.id = 'materialsModalOverlay';
+				overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;';
+				const modal = document.createElement('div');
+				modal.style.cssText = 'width:100%;max-width:980px;background:#fff;border-radius:10px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,0.2);max-height:90vh;overflow:auto;';
+				modal.innerHTML = `
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+						<h3 style="margin:0;">Manage Materials</h3>
+						<button id="closeMaterialsModal" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Close</button>
+					</div>
+					<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+						<div>
+							<div id="materialsListArea">Loading materials...</div>
+						</div>
+						<div style="border-left:1px solid #eef2f7;padding-left:12px;">
+							<h4 style="margin-top:0;">Add / Edit Material</h4>
+							<label>Title</label>
+							<input id="matTitle" type="text" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<label>Type</label>
+							<select id="matType" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;"><option value="image">Image</option><option value="video">Video</option><option value="link">External Link</option></select>
+							<label>File / URL</label>
+							<input id="matFile" type="file" accept="image/*,video/*" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<input id="matUrl" type="text" placeholder="If using external link paste URL here" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;display:none;">
+							<label>Description (optional)</label>
+							<textarea id="matDesc" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;min-height:80px;margin-bottom:8px;"></textarea>
+							<div style="margin-bottom:8px;">
+								<label style="font-weight:600;display:block;margin-bottom:6px;">Steps (optional)</label>
+								<div id="stepsContainer"></div>
+								<button id="addStepBtn" style="padding:8px 12px;background:#3b82f6;color:#fff;border:none;border-radius:6px;cursor:pointer;">+ Add Step</button>
+							</div>
+							<div style="display:flex;gap:8px;">
+								<button id="saveMaterialBtn" style="flex:1;padding:10px;background:#16a34a;color:#fff;border:none;border-radius:6px;">Save Material</button>
+								<button id="previewAsStudentBtn" style="flex:1;padding:10px;background:#0ea5e9;color:#fff;border:none;border-radius:6px;">Preview as Student</button>
+							</div>
+							<hr style="margin:16px 0;border:none;border-top:1px solid #eef2f7;">
+							<h4 style="margin-top:0;">Upload Assignment for this Course</h4>
+							<label>Title</label>
+							<input id="assignTitle" type="text" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<label>Description (optional)</label>
+							<textarea id="assignDesc" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;min-height:60px;margin-bottom:8px;"></textarea>
+							<label>File (PDF/DOC/Image/Video)</label>
+							<input id="assignFile" type="file" accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*,video/*" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<label>Due Date (optional)</label>
+							<input id="assignDue" type="datetime-local" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:8px;">
+							<div style="display:flex;gap:8px;">
+								<button id="saveAssignmentBtn" style="flex:1;padding:10px;background:#7c3aed;color:#fff;border:none;border-radius:6px;">Upload Assignment</button>
+							</div>
+						</div>
+					</div>
+				`;
+				overlay.appendChild(modal);
+				document.body.appendChild(overlay);
+
+				const matListArea = modal.querySelector('#materialsListArea');
+				const matFile = modal.querySelector('#matFile');
+				const matUrl = modal.querySelector('#matUrl');
+				const matType = modal.querySelector('#matType');
+				const matTitle = modal.querySelector('#matTitle');
+				const matDesc = modal.querySelector('#matDesc');
+				const stepsContainer = modal.querySelector('#stepsContainer');
+				let editingMaterialId = null;
+				modal.materialFileBase64 = null;
+				const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2MB max
+
+				function renderMaterials() {
+					const mats = (window.lmsApp && window.lmsApp.getCourseMaterials) ? window.lmsApp.getCourseMaterials(courseId) : [];
+					if (!mats || !mats.length) { matListArea.innerHTML = '<p style="color:#666;">No materials yet.</p>'; return; }
+					let html = '';
+					mats.forEach(m => {
+						html += `<div style="padding:10px;border-radius:8px;border:1px solid #eef2f7;margin-bottom:8px;background:#fff;">
+							<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="font-weight:700;">${m.title || 'Untitled'}</div><div style="font-size:0.85rem;color:#6b7280;">${m.type}</div></div>
+							<div style="margin-bottom:8px;color:#475569;">${m.description || ''}</div>
+							<div style="display:flex;gap:8px;align-items:center;">
+								<button class="open-material-btn" data-id="${m.id}" style="padding:6px 10px;background:#10b981;color:#fff;border:none;border-radius:6px;">Open</button>
+								<button class="edit-material-btn" data-id="${m.id}" style="padding:6px 10px;background:#f59e0b;color:#fff;border:none;border-radius:6px;">Edit</button>
+								<button class="delete-material-btn" data-id="${m.id}" style="padding:6px 10px;background:#ef4444;color:#fff;border:none;border-radius:6px;">Delete</button>
+							</div>
+						</div>`;
+					});
+					matListArea.innerHTML = html;
+					// wire buttons
+					matListArea.querySelectorAll('.delete-material-btn').forEach(b => b.addEventListener('click', function(){
+						if (confirm('Delete this material?')){
+							const ok = window.lmsApp && window.lmsApp.removeCourseMaterial && window.lmsApp.removeCourseMaterial(courseId, this.getAttribute('data-id'));
+							renderMaterials();
+							if (!ok) alert('Unable to delete material. You may not have permission.');
+							if (typeof renderCoursesList === 'function') try { renderCoursesList(); } catch (e) { console.warn('renderCoursesList error', e); }
+						}
+					}));
+					matListArea.querySelectorAll('.edit-material-btn').forEach(b => b.addEventListener('click', function(){ loadMaterialToForm(this.getAttribute('data-id')); }));
+					matListArea.querySelectorAll('.open-material-btn').forEach(b => b.addEventListener('click', function(){ openMaterialViewer(this.getAttribute('data-id')); }));
+				}
+
+				function clearForm() {
+					editingMaterialId = null;
+					matTitle.value = '';
+					matDesc.value = '';
+					matType.value = 'image';
+					matUrl.style.display = 'none';
+					matFile.value = '';
+					stepsContainer.innerHTML = '';
+					modal.materialFileBase64 = null;
+				}
+
+				function loadMaterialToForm(id) {
+					const mats = window.lmsApp && window.lmsApp.getCourseMaterials ? window.lmsApp.getCourseMaterials(courseId) : [];
+					const m = mats.find(x=>x.id===id);
+					if (!m) return;
+					editingMaterialId = id;
+					matTitle.value = m.title || '';
+					matDesc.value = m.description || '';
+					matType.value = m.type || 'image';
+					if (m.type === 'link') { matUrl.style.display = 'block'; matUrl.value = m.data || ''; } else { matUrl.style.display = 'none'; matUrl.value = ''; }
+					modal.materialFileBase64 = m.data || null;
+					// populate steps
+					stepsContainer.innerHTML = '';
+					(m.steps||[]).forEach((s, idx) => {
+						addStepRow(s.title||'', s.content||'', s.media||null);
+					});
+				}
+
+				function addStepRow(title, content, media) {
+					const idx = stepsContainer.querySelectorAll('.step-row').length;
+					const row = document.createElement('div');
+					row.className = 'step-row';
+					row.style.cssText = 'padding:8px;border:1px solid #eef2f7;border-radius:6px;margin-bottom:8px;background:#fff;';
+					row.innerHTML = `
+						<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><strong>Step ${idx+1}</strong><button class="remove-step-btn" style="background:#ef4444;color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;">Remove</button></div>
+						<input class="stepTitle" placeholder="Step title" value="${(title||'')}" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:6px;">
+						<textarea class="stepContent" placeholder="Step content/instructions" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;min-height:60px;margin-bottom:6px;">${(content||'')}</textarea>
+						<input class="stepMedia" type="file" accept="image/*,video/*" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:6px;">
+						<div class="stepMediaPreview">${ media ? `<div style="margin-top:8px;"><img src="${media}" style="max-width:100%;max-height:120px;border-radius:4px;"></div>` : '' }</div>
+					`;
+					stepsContainer.appendChild(row);
+					row.querySelector('.remove-step-btn').addEventListener('click', function(){ row.remove(); });
+					// wire media input
+					const mediaInput = row.querySelector('.stepMedia');
+					mediaInput.addEventListener('change', function(e){
+						const f = e.target.files[0];
+						if (!f) return;
+						if (f.size > MAX_UPLOAD_BYTES) {
+							alert('Selected step media is too large. Maximum size is 2MB.');
+							e.target.value = '';
+							return;
+						}
+						const r = new FileReader();
+						r.onload = function(ev){ row._mediaBase64 = ev.target.result; row.querySelector('.stepMediaPreview').innerHTML = `<div style="margin-top:8px;"><img src="${ev.target.result}" style="max-width:100%;max-height:120px;border-radius:4px;"></div>`; };
+						r.readAsDataURL(f);
+					});
+				}
+
+				modal.querySelector('#addStepBtn').addEventListener('click', function(){ addStepRow('','',null); });
+
+				matType.addEventListener('change', function(){ if(this.value === 'link'){ matUrl.style.display = 'block'; matFile.style.display = 'none'; } else { matUrl.style.display = 'none'; matFile.style.display = 'block'; } });
+
+				matFile.addEventListener('change', function(e){
+					const f = e.target.files[0];
+					if (!f) return;
+					if (f.size > MAX_UPLOAD_BYTES) {
+						alert('Selected file is too large. Maximum upload size is 2MB.');
+						e.target.value = '';
+						modal.materialFileBase64 = null;
+						return;
+					}
+					const reader = new FileReader();
+					reader.onload = function(ev){ modal.materialFileBase64 = ev.target.result; };
+					reader.readAsDataURL(f);
+				});
+
+				modal.querySelector('#closeMaterialsModal').addEventListener('click', () => overlay.remove());
+
+				modal.querySelector('#saveMaterialBtn').addEventListener('click', function(){
+					const title = matTitle.value.trim();
+					const type = matType.value;
+					const desc = matDesc.value.trim();
+					const data = type === 'link' ? (matUrl.value.trim() || null) : (modal.materialFileBase64 || null);
+					if (!title) { alert('Please provide a title for the material'); return; }
+					const steps = [];
+					stepsContainer.querySelectorAll('.step-row').forEach((r, i) => {
+						steps.push({ id: 's' + Date.now() + '_' + i, title: r.querySelector('.stepTitle').value.trim(), content: r.querySelector('.stepContent').value.trim(), media: r._mediaBase64 || null });
+					});
+					let res = null;
+					if (editingMaterialId) {
+						res = window.lmsApp && window.lmsApp.updateCourseMaterial && window.lmsApp.updateCourseMaterial(courseId, editingMaterialId, { title, type, description: desc, data, steps });
+						if (res) alert('Material updated'); else alert('Unable to update material. You may not have permission.');
+					} else {
+						res = window.lmsApp && window.lmsApp.addCourseMaterial && window.lmsApp.addCourseMaterial(courseId, { title, type, description: desc, data, steps });
+						if (res) alert('Material added'); else alert('Unable to add material. You may not have permission.');
+					}
+					clearForm();
+					renderMaterials();
+					if (typeof renderCoursesList === 'function') try { renderCoursesList(); } catch (e) { console.warn('renderCoursesList error', e); }
+				});
+
+				modal.querySelector('#previewAsStudentBtn').addEventListener('click', function(){
+					// open student preview for selected material or first
+					const mats = window.lmsApp && window.lmsApp.getCourseMaterials ? window.lmsApp.getCourseMaterials(courseId) : [];
+					if (!mats || !mats.length) return alert('No materials to preview');
+					openMaterialViewer(mats[0].id, true);
+				});
+
+				renderMaterials();
+				clearForm();
+
+						// Assignment upload wiring
+						const assignFileInput = modal.querySelector('#assignFile');
+						let assignFileBase64 = null;
+						assignFileInput && assignFileInput.addEventListener('change', function(e){
+							const f = e.target.files[0];
+							if (!f) return;
+							if (f.size > MAX_UPLOAD_BYTES) {
+								alert('Selected file is too large. Maximum upload size is 2MB.');
+								e.target.value = '';
+								assignFileBase64 = null;
+								return;
+							}
+							const r = new FileReader();
+							r.onload = function(ev){ assignFileBase64 = ev.target.result; };
+							r.readAsDataURL(f);
+						});
+
+						modal.querySelector('#saveAssignmentBtn').addEventListener('click', function(){
+							const title = (modal.querySelector('#assignTitle') && modal.querySelector('#assignTitle').value.trim()) || '';
+							const desc = (modal.querySelector('#assignDesc') && modal.querySelector('#assignDesc').value.trim()) || '';
+							const due = (modal.querySelector('#assignDue') && modal.querySelector('#assignDue').value) || null;
+							if (!title) { alert('Please provide a title for the assignment'); return; }
+							const payload = { title, description: desc, dueAt: due ? new Date(due).toISOString() : null, level: null, department: null, courseId: courseId, data: assignFileBase64 };
+							// try to inherit course level/department
+							try { const c = window.lmsApp.getCourses().find(x=>x.id===courseId); if (c) { payload.level = c.level || null; payload.department = c.department || null; } } catch (e) {}
+							const res = window.lmsApp && window.lmsApp.addAssignment && window.lmsApp.addAssignment(payload);
+							if (res) {
+								alert('Assignment uploaded successfully');
+								// refresh materials list (assignment may be attached as material)
+								renderMaterials();
+								if (typeof renderCoursesList === 'function') try { renderCoursesList(); } catch (e) {}
+								// notify dashboard and assignments pages
+								try { window.dispatchEvent(new Event('lms:assignments-updated')); } catch (e) {}
+							} else {
+								alert('Unable to upload assignment.');
+							}
+						});
+			}
+
+			function openMaterialViewer(materialId, forPreviewAsStudent) {
+				// find material and its parent course id
+				let found = null;
+				let foundCourseId = null;
+				const all = window.lmsApp && window.lmsApp.getCourses ? window.lmsApp.getCourses() : [];
+				for (let c of all) {
+					const m = (c.materials||[]).find(x=>x.id===materialId);
+					if (m) { found = m; foundCourseId = c.id; break; }
+				}
+				if (!found) return alert('Material not found');
+				// open viewer overlay
+				const existing = document.getElementById('materialViewerOverlay'); if (existing) existing.remove();
+				const overlay = document.createElement('div'); overlay.id = 'materialViewerOverlay'; overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10002;padding:20px;';
+				const card = document.createElement('div'); card.style.cssText = 'width:100%;max-width:900px;background:#fff;border-radius:10px;padding:18px;max-height:90vh;overflow:auto;';
+				card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">${found.title}</h3><button id="closeMatViewer" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Close</button></div>`;
+				const content = document.createElement('div');
+				if (found.type === 'image') { content.innerHTML = `<img src="${found.data}" style="max-width:100%;border-radius:6px;">`; }
+				else if (found.type === 'video') { content.innerHTML = `<video controls style="width:100%;max-height:420px;border-radius:6px;"><source src="${found.data}" /></video>`; }
+				else if (found.type === 'link') { content.innerHTML = `<a href="${found.data}" target="_blank">Open Link</a>`; }
+				content.innerHTML += `<div style="margin-top:12px;color:#475569;">${found.description||''}</div>`;
+				// if steps present and in student preview mode show step-by-step
+				if (found.steps && found.steps.length) {
+					let current = 0;
+					const stepsDiv = document.createElement('div');
+					stepsDiv.style.cssText = 'margin-top:12px;';
+					function renderStep() {
+						const s = found.steps[current];
+						stepsDiv.innerHTML = `<div style="padding:12px;border-radius:6px;background:#f8fafc;border:1px solid #e6eef6;"><h4 style="margin:0 0 8px 0;">${s.title}</h4><div style="color:#475569;">${s.content}</div>${s.media?`<div style="margin-top:8px;"><img src="${s.media}" style="max-width:100%;border-radius:6px;"/></div>`:''}</div>`;
+						pagerInfo.textContent = `Step ${current+1} of ${found.steps.length}`;
+					}
+					const pager = document.createElement('div'); pager.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-top:8px;';
+					const prev = document.createElement('button'); prev.textContent = 'Previous'; prev.style.cssText='padding:8px 12px;border-radius:6px;border:none;background:#6b7280;color:#fff;';
+					const next = document.createElement('button'); next.textContent = 'Next'; next.style.cssText='padding:8px 12px;border-radius:6px;border:none;background:#16a34a;color:#fff;';
+					const pagerInfo = document.createElement('div'); pagerInfo.style.cssText='color:#475569;';
+					prev.addEventListener('click', function(){ if(current>0) current--; renderStep(); window.lmsProgress && window.lmsProgress.setStepProgress && window.lmsProgress.setStepProgress((window.lmsAuth.currentUser && window.lmsAuth.currentUser().username) || 'guest', foundCourseId, current); });
+					next.addEventListener('click', function(){ if(current<found.steps.length-1) current++; else { alert('You have completed the steps'); } renderStep(); window.lmsProgress && window.lmsProgress.setStepProgress && window.lmsProgress.setStepProgress((window.lmsAuth.currentUser && window.lmsAuth.currentUser().username) || 'guest', foundCourseId, current); });
+					pager.appendChild(prev); pager.appendChild(pagerInfo); pager.appendChild(next);
+					content.appendChild(stepsDiv); content.appendChild(pager);
+					renderStep();
+				}
+				card.appendChild(content);
+				overlay.appendChild(card);
+				document.body.appendChild(overlay);
+				document.getElementById('closeMatViewer').addEventListener('click', () => overlay.remove());
+			}
+
+			// Menu toggle (guarded) and header references
+			const menuToggle = document.getElementById('menuToggle');
+			const menuDropdown = document.getElementById('menuDropdown');
+			const headerMenu = document.getElementById('headerMenu');
+			
+			if (menuToggle) {
+				menuToggle.addEventListener('click', function (e) {
+					e.stopPropagation();
+					headerMenu.classList.toggle('open');
+					menuToggle.setAttribute('aria-expanded', headerMenu.classList.contains('open') ? 'true' : 'false');
+				});
+			}
+			
+			document.addEventListener('click', function (ev) {
+				if (headerMenu && !headerMenu.contains(ev.target)) {
+					headerMenu.classList.remove('open');
+					if (menuToggle) menuToggle.setAttribute('aria-expanded', 'false');
+				}
+			});
+
+			// Dark mode toggle
+			const darkModeToggle = document.getElementById('darkModeToggle');
+			const prefersDark = localStorage.getItem('lms_dark_mode') === 'true';
+			if (prefersDark) {
+				document.documentElement.setAttribute('data-theme', 'dark');
+				darkModeToggle.textContent = '☀️ Light Mode';
+			}
+
+			darkModeToggle.addEventListener('click', function (e) {
+				e.preventDefault();
+				const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+				if (isDark) {
+					document.documentElement.removeAttribute('data-theme');
+					localStorage.setItem('lms_dark_mode', 'false');
+					darkModeToggle.textContent = '🌙 Dark Mode';
+				} else {
+					document.documentElement.setAttribute('data-theme', 'dark');
+					localStorage.setItem('lms_dark_mode', 'true');
+					darkModeToggle.textContent = '☀️ Light Mode';
+				}
+			});
+
+			// Logout
+			document.getElementById('logoutLink').addEventListener('click', function (e) {
+				e.preventDefault();
+				window.lmsAuth.logout();
+			});
+
+			// Top-right logout button (admin quick action)
+			const logoutTop = document.getElementById('logoutTopBtn');
+			if (logoutTop) {
+				logoutTop.addEventListener('click', function (e) {
+					e.preventDefault();
+					window.lmsAuth && window.lmsAuth.logout && window.lmsAuth.logout();
+				});
+			}
+
+			// Initial render
+			renderCoursesList();
+
+			// Course materials logic (for courseprogress.html)
+			document.addEventListener('DOMContentLoaded', function() {
+				const params = new URLSearchParams(window.location.search);
+				const courseId = params.get('id');
+				const focus = params.get('focus');
+				const container = document.getElementById('courseMaterials');
+
+				if (!courseId || !container) {
+					container.innerHTML = '<p>No course selected.</p>';
+					return;
+				}
+
+				const materials = window.lmsApp.getCourseMaterials(courseId);
+				if (materials.length === 0) {
+					container.innerHTML = '<p>No materials available for this course.</p>';
+					return;
+				}
+
+				materials.forEach(material => {
+					const materialDiv = document.createElement('div');
+					materialDiv.className = 'material';
+					materialDiv.innerHTML = `
+						<h3>${material.title}</h3>
+						<p>${material.description}</p>
+						${material.type === 'image' ? `<img src="${material.data}" alt="${material.title}">` : ''}
+						${material.type === 'video' ? `<video controls src="${material.data}"></video>` : ''}
+					`;
+					container.appendChild(materialDiv);
+				});
+
+				// if the caller requested a focused action, perform it
+				try {
+					if (focus === 'students') {
+						showStudentsModal(courseId);
+					} else if (focus === 'materials') {
+						manageMaterialsModal(courseId);
+					}
+				} catch (e) { console.error('Focus action failed', e); }
+			});
+		</script>
+	</body>
+</html>

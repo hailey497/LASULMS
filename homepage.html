@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>LAS LMS - Home</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+
+    <body>
+        <header class="site-header">
+            <div class="container">
+                <h1 class="brand">LASU LEARNING MANANGMENT SYSTEM</h1>
+                
+            </div>
+        </header>
+
+        <main class="hero" style="background-image: url('images/lasulms.PNG')">
+            <div class="hero-overlay"></div>
+            <div class="container">
+                <div class="hero-card">
+                    <h2>Welcome to LASU Learning Management System</h2>
+                    <p>Access courses, take exams, and track your progress all in one place.</p>
+                    <div class="hero-actions">
+                        <a class="btn" href="login.html"> Student</a>
+                        <a class="btn" href="adminlogin.html"> Admin</a>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="site-footer">
+          <div class="footer-container">
+
+            <div class="footer-section">
+              <h3>About Us</h3>
+              <p>
+                LAS LMS provides a simple, secure platform for Lagos State University to
+                manage courses, share learning materials, run assessments and track student
+                progress. We help instructors, students and administrators collaborate
+                efficiently with the tools they need to teach and learn.
+              </p>
+            </div>
+
+            <div class="footer-section">
+              <h3>Contact Us</h3>
+              <p>Email: mailsupport@asu.edu.ng</p>
+              <p>Phone:08151044243, 08159109065.  </p>
+              <p>Address:  Lagos State University, Ojo (Main campus), Lagos State, Nigeria. </p>
+
+              <div style="margin-top:12px">
+                <strong>Help &amp; Support</strong>
+                <div class="social-icons" style="margin-top:8px;">
+                  <!-- Replace the href with your WhatsApp group invite link -->
+                  <a class="whatsapp-link" href="https://chat.whatsapp.com/REPLACE_WITH_YOUR_INVITE" target="_blank" rel="noopener noreferrer" aria-label="Join our WhatsApp support group">
+                    <!-- WhatsApp SVG icon (icon-only) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M20.52 3.48A11.95 11.95 0 0 0 12 0C5.373 0 0 5.373 0 12c0 2.118.554 4.082 1.523 5.82L0 24l6.38-1.512A11.946 11.946 0 0 0 12 24c6.627 0 12-5.373 12-12 0-3.204-1.247-6.164-3.48-8.52z" fill="#25D366"/>
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.149-.672.15-.198.297-.768.967-.942 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.654-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.447-.52.149-.172.198-.298.298-.497.099-.198.05-.372-.025-.52-.074-.149-.672-1.618-.92-2.218-.242-.579-.487-.5-.672-.51l-.573-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.064 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487" fill="#fff"/>
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="footer-bottom">
+            <div class="container"><p>© <span id="year"></span> LAS LMS. All Rights Reserved.</p></div>
+          </div>
+        </footer>
+
+        <script>
+          // Automatically update the year
+          (function(){
+            const el = document.getElementById('year');
+            if (el) el.textContent = new Date().getFullYear();
+          })();
+        </script>
+
+        <script src="app.js"></script>
+    </body>
+</html>
+
+
+
+
+

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title> LAGOS STATE UNIVERSITY  - Dashboard</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<script>
+  if (!localStorage.getItem('lms_user')) {
+    window.location.href = 'login.html';
+  }
+</script>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAGOS STATE UNIVERSITY </h1>
+                	<!-- Top-right menu dropdown -->
+				<div id="headerMenu" class="header-menu">
+					<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">
+						☰
+						<span id="notificationBadge" style="background:#dc2626;color:#fff;border-radius:50%;width:20px;height:20px;display:none;position:absolute;top:-8px;right:-8px;font-size:0.75rem;font-weight:700;line-height:20px;text-align:center;"></span>
+					</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="dashboard.html">Dashboard</a>
+						<a href="editprofilestudent.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn" data-action="toggle-dark">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="login.html" id="logoutLink" class="logout-link" data-action="logout">Logout</a>
+					</div>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li>
+							<a href="#my-courses" id="linkMyCourses">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-right:8px;">
+									<path d="M3 5.25C3 4.56 3.56 4 4.25 4H19.75C20.44 4 21 4.56 21 5.25V18.75C21 19.44 20.44 20 19.75 20H4.25C3.56 20 3 19.44 3 18.75V5.25Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+									<path d="M7 8.5H17" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+								</svg>
+								Learning Progress
+							</a>
+						</li>
+						<li>
+							<a href="course.html" id="linkCourseMaterial">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-right:8px;">
+									<path d="M3 7.5C3 6.67 3.67 6 4.5 6H9L11 8H19.5C20.33 8 21 8.67 21 9.5V18.5C21 19.33 20.33 20 19.5 20H4.5C3.67 20 3 19.33 3 18.5V7.5Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+								</svg>
+								Course Material
+							</a>
+						</li>
+						<li>
+							<a href="assignmentstudentpage.html" id="linkAssignments">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-right:8px;">
+									<path d="M9 12H15" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+									<path d="M9 16H15" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+									<path d="M7 4H17V20H7V4Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+								</svg>
+								Assignments
+							</a>
+						</li>
+						<li>
+							<a href="exam.html" id="linkStartExam">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-right:8px;">
+									<path d="M12 2C13.1046 2 14 2.89543 14 4V6H10V4C10 2.89543 10.8954 2 12 2Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+									<path d="M6 8H18V20H6V8Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+								</svg>
+								Exams
+							</a>
+						</li>
+					<li>
+						<a href="notificationviewer.html" id="linkNotifications">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:middle;margin-right:8px;">
+								<path d="M15 17H9" stroke="#1f2937" stroke-width="1.2" stroke-linecap="round"/>
+								<path d="M12 22C13.1046 22 14 21.1046 14 20H10C10 21.1046 10.8954 22 12 22Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+								<path d="M18 16V11C18 7.68629 16.1652 5 12 5C7.83481 5 6 7.68629 6 11V16L4 18V19H20V18L18 16Z" stroke="#1f2937" stroke-width="1.2" stroke-linejoin="round"/>
+							</svg>
+							Notifications
+						</a>
+					</li>
+					</ul>
+				</nav>
+			</aside>
+
+		<section class="dashboard-main">
+
+			<!-- Urgent Notifications Panel -->
+			<div id="notificationPanel" style="margin-bottom:24px;"></div>
+
+			<!-- Overall Progress Stats -->
+			<div id="overallStats" class="overall-stats-container" style="margin-bottom:24px;"></div>
+
+			<!-- My Learning Progress Tracker -->
+			<div id="overallProgressTracker" style="margin-bottom:24px;padding:20px;background:#f0f9ff;border-radius:8px;border:2px solid #0284c7;">
+				<h3 style="margin:0 0 16px;color:#0c4a6e;font-size:1.2rem;">My Learning Progress</h3>
+				<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;">
+					<div style="text-align:center;">
+						<div style="font-size:2rem;font-weight:700;color:#ea580c;" id="coursesEnrolledText">0</div>
+						<p style="margin:4px 0 0;color:#c2410c;font-weight:600;font-size:0.9rem;">Courses Enrolled</p>
+					</div>
+					<div style="text-align:center;">
+						<div style="font-size:2rem;font-weight:700;color:#f59e0b;" id="pendingAssignmentsText">0</div>
+						<p style="margin:4px 0 0;color:#d97706;font-weight:600;font-size:0.9rem;">Pending Assignment</p>
+					</div>
+					<div style="text-align:center;">
+						<div style="font-size:2rem;font-weight:700;color:#06b6d4;" id="upcomingExamsText">0</div>
+						<p style="margin:4px 0 0;color:#0891b2;font-weight:600;font-size:0.9rem;">Upcoming Exams</p>
+					</div>
+					<div style="text-align:center;">
+						<div style="font-size:2rem;font-weight:700;color:#0284c7;" id="progressPercentText">0%</div>
+						<p style="margin:4px 0 0;color:#0c4a6e;font-weight:600;font-size:0.9rem;">Completion Rate</p>
+					</div>
+				</div>
+				<div id="overallProgressBar" style="margin-top:12px;background:#e0f2fe;border-radius:6px;height:20px;overflow:hidden;">
+				<div style="background:linear-gradient(90deg,#0284c7,#06b6d4);height:100%;width:0%;transition:width 0.5s ease;border-radius:6px;" id="progressBarFill"></div>
+			</div>
+			</div>
+
+			<div id="welcomeBanner" style="font-size:1.5rem;font-weight:600;color:#1e293b;margin-bottom:24px;"></div>
+
+			<div id="materialsSection" style="margin-top:24px;padding:18px;background:#fff;border-radius:8px;border:1px solid #eef2f7;">
+					<h3 style="margin-top:0;">Available Materials</h3>
+					<div style="margin-bottom:12px;color:#6b7280;">Materials uploaded by admins (images & videos). Use the Course Materials page to filter by level or department.</div>
+					<!-- Open Course Materials button removed per request -->
+						<div id="materialsFeed" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
+				</div>
+
+			<div id="coursesList" class="courses-grid"></div>
+			</section>
+		</main>
+
+		\;n  
+		<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+		<script>
+			try {
+				if (!window.supabase) {
+					window.supabase = supabase.createClient('https://mpqzzmekoptauosqkekj.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA');
+				}
+			} catch(e) { console.warn('Supabase init failed', e); }
+		</script>
+		<script src="app.js"></script>
+		<script>
+			// Ensure user is signed in
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			// Initialize header profile area
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+			// Render courses and initialize seedNotifications
+			window.lmsApp && window.lmsApp.renderDashboard && window.lmsApp.renderDashboard();
+			window.lmsApp && window.lmsApp.seedNotifications && window.lmsApp.seedNotifications();
+
+			// Update notification badge
+			(function(){
+			  const badge = document.getElementById('notificationBadge');
+			  const notifications = window.lmsApp && window.lmsApp.getUrgentNotifications && window.lmsApp.getUrgentNotifications();
+			  const unreadCount = notifications ? notifications.filter(n => !n.read).length : 0;
+			  if (badge && unreadCount > 0) {
+			    badge.textContent = unreadCount;
+			    badge.style.display = 'block';
+			  }
+			});
+
+			// show welcome name on dashboard
+			(function(){
+			  const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			  const el = document.getElementById('welcomeBanner');
+			  if (el && user) {
+			    const name = user.name && user.name.trim() !== `${user.firstname} ${user.surname}`
+			      ? user.name
+			      : `${user.firstname || ''} ${user.surname || ''}`.trim() || user.username || user.email || 'Student';
+			    el.textContent = `Welcome, ${name}`;
+			  }
+			})();
+
+
+			// Load student profile picture and name from Supabase and apply to header/profile img
+			async function loadStudentProfile(){
+			  try{
+			    if (!window.supabase) return;
+			    const uResp = await supabase.auth.getUser();
+			    const user = uResp && uResp.data ? uResp.data.user : null;
+			    if (!user) return;
+				// Fetch student row by uid (Supabase auth UID)
+				const { data, error } = await supabase.from('students').select('avatar_url, firstname, surname').eq('uid', user.id).maybeSingle();
+			    if (error) { console.warn('loadStudentProfile error', error); return; }
+			    if (!data) return;
+				const pic = data.avatar_url || data.profile_pic;
+				if (pic) {
+			      // try header avatar
+			      const avatarImg = document.getElementById('avatarImg');
+			      if (avatarImg) { avatarImg.src = pic; }
+			      // try any profile-img id
+			      const profileImg = document.getElementById('profile-img');
+			      if (profileImg) profileImg.src = pic;
+			      // persist locally so other pages can rehydrate
+					try{ const storedRaw = localStorage.getItem('lms_user'); const stored = storedRaw ? JSON.parse(storedRaw) : {}; stored.photo = pic; localStorage.setItem('lms_user', JSON.stringify(stored)); }catch(e){}
+			    }
+			    // update welcome banner name if available
+			    try{
+			      const el = document.getElementById('welcomeBanner');
+			      if (el && data.firstname) el.textContent = `Welcome, ${data.firstname} ${data.surname || ''}`.trim();
+			    }catch(e){}
+			  }catch(e){ console.warn('loadStudentProfile failed', e); }
+			}
+
+			// Fetch avatar_url by Supabase auth UID and set #profilePic (falls back to default.png)
+			(async function(){
+				try {
+					const { data: authData } = await supabase.auth.getUser();
+					const userId = authData && authData.user ? authData.user.id : null;
+					if (!userId) return;
+
+					const { data: student, error } = await supabase
+						.from('students')
+						.select('avatar_url')
+						.eq('uid', userId)
+						.single();
+
+					if (error) {
+						console.warn('Could not fetch student avatar_url', error);
+					}
+
+					const img = document.getElementById('profilePic');
+					if (img) img.src = (student && student.avatar_url) ? student.avatar_url : 'default.png';
+				} catch (e) {
+					console.warn('Failed to load profilePic', e);
+				}
+			})();
+
+			// run after init so header exists
+			try{ loadStudentProfile(); } catch(e){}
+
+			// Load avatar_url from students table and apply to preview/avatar elements (safe fallbacks)
+			async function loadProfilePic(){
+			  try{
+			    if (!window.supabase) return;
+			    const auth = await supabase.auth.getUser();
+			    const user = auth && auth.data ? auth.data.user : null;
+			    if (!user) return;
+			    const userId = user.id;
+
+				const { data: student, error } = await supabase
+					.from('students')
+					.select('avatar_url, firstname, surname')
+					.eq('uid', userId)
+					.maybeSingle();
+
+			    if (error) { console.warn('loadProfilePic query error', error); }
+
+			    const previewAvatar = document.getElementById('previewAvatar') || document.getElementById('avatarImg') || document.getElementById('profile-img');
+			    const previewInitials = document.getElementById('previewInitials') || document.getElementById('avatarInitials') || document.getElementById('profileInitials');
+
+			    if (student && student.avatar_url) {
+			      if (previewAvatar) {
+			        previewAvatar.src = student.avatar_url;
+			        previewAvatar.style.display = 'inline-block';
+			      }
+			      if (previewInitials) previewInitials.style.display = 'none';
+			    } else {
+			      // fallback to initials from DB or auth
+			      const name = (student && (student.firstname || student.surname)) ? `${student.firstname || ''} ${student.surname || ''}`.trim() : (user.email || user.user_metadata && user.user_metadata.full_name || user.user_metadata && user.user_metadata.name || 'Student');
+			      const initials = String(name).split(' ').map(n=>n&&n[0]).filter(Boolean).slice(0,2).join('').toUpperCase() || 'U';
+			      if (previewInitials) {
+			        previewInitials.textContent = initials;
+			        // ensure visible as flex or inline-block
+			        previewInitials.style.display = previewInitials.tagName.toLowerCase() === 'div' ? 'flex' : 'inline-block';
+			      }
+			      if (previewAvatar) previewAvatar.style.display = 'none';
+			    }
+			  }catch(e){ console.warn('loadProfilePic failed', e); }
+			}
+
+			// call automatically when dashboard loads
+			loadProfilePic();
+
+			// Render urgent notifications panel
+			(function(){
+			  const el = document.getElementById('notificationPanel');
+			  const filterDiv = document.getElementById('notificationFilterDiv');
+			  const levelFilter = document.getElementById('levelFilter');
+			  const departmentFilter = document.getElementById('departmentFilter');
+			  
+			  function renderNotifications() {
+			    el.innerHTML = '';
+			    const selectedLevel = levelFilter.value || null;
+			    const selectedDept = departmentFilter.value || null;
+			    
+			    let notifications = window.lmsApp && window.lmsApp.getUrgentNotifications && window.lmsApp.getUrgentNotifications();
+			    
+			    // Filter by level and department
+			    notifications = notifications.filter(n => {
+			      if (selectedLevel && selectedDept) {
+			        return n.isGeneral || (n.level === selectedLevel && n.department === selectedDept) || 
+			               (n.level === selectedLevel && !n.department) || (!n.level && n.department === selectedDept);
+			      } else if (selectedLevel) {
+			        return n.isGeneral || n.level === selectedLevel || !n.level;
+			      } else if (selectedDept) {
+			        return n.isGeneral || n.department === selectedDept || !n.department;
+			      } else {
+			        return true; // show all if no filters
+			      }
+			    });
+			    
+			    if (!notifications || !notifications.length) {
+			      el.innerHTML = '<p style="color:#999;">No urgent notifications.</p>';
+			      return;
+			    }
+			    
+			    let html = '<div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:16px;"><h3 style="margin:0 0 12px;color:#991b1b;font-size:1.1rem;">⚠️ Urgent Notifications</h3>';
+			    notifications.forEach(notif => {
+			      const badge = notif.isGeneral ? '<span style="background:#8b5cf6;color:#fff;padding:2px 8px;border-radius:3px;font-size:0.7rem;margin-left:8px;">GENERAL</span>' : '';
+			      html += `
+			        <div style="background:#fff;padding:12px;border-radius:6px;margin-bottom:8px;border-left:4px solid #dc2626;display:flex;justify-content:space-between;align-items:flex-start;">
+			          <div style="flex:1;">
+			            <p style="margin:0 0 4px;font-weight:600;color:#1f2937;">${notif.adminName}${badge}</p>
+			            <p style="margin:0;color:#4b5563;font-size:0.9rem;">${notif.message}</p>
+			            <p style="margin:4px 0 0;font-size:0.75rem;color:#999;">${new Date(notif.createdAt).toLocaleString()}</p>
+			          </div>
+			          <button class="delete-notif-btn" data-id="${notif.id}" style="background:none;border:none;color:#dc2626;cursor:pointer;font-size:1.2rem;padding:0 8px;">×</button>
+			        </div>
+			      `;
+			    });
+			    html += '</div>';
+			    el.innerHTML = html;
+			    el.querySelectorAll('.delete-notif-btn').forEach(btn => {
+			      btn.addEventListener('click', function () {
+			        const notifId = this.getAttribute('data-id');
+			        window.lmsApp && window.lmsApp.deleteNotification && window.lmsApp.deleteNotification(notifId);
+			        renderNotifications();
+			      });
+			    });
+			    
+			    // Mark all displayed notifications as read
+			    notifications.forEach(notif => {
+			      window.lmsApp && window.lmsApp.markNotificationAsRead && window.lmsApp.markNotificationAsRead(notif.id);
+			    });
+			  }
+			  
+			  // Show filter if there are urgent notifications
+			  const allNotifs = window.lmsApp && window.lmsApp.getUrgentNotifications && window.lmsApp.getUrgentNotifications();
+			  if (allNotifs && allNotifs.length > 0) {
+			    filterDiv.style.display = 'block';
+			    levelFilter.addEventListener('change', renderNotifications);
+			    departmentFilter.addEventListener('change', renderNotifications);
+			  }
+			  
+			  renderNotifications();
+			})();
+
+			// Render overall stats with simple circular gauges
+			(function(){
+			  const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			  const stats = window.lmsProgress && user && window.lmsProgress.getOverallStats(user.username);
+			  const el = document.getElementById('overallStats');
+			  if (el && stats) {
+			    const drawGauge = (label, value, max, color) => {
+			      const percent = max > 0 ? (value / max * 100) : 0;
+			      const angle = (percent / 100) * 270 - 135;
+			      const rad = (angle * Math.PI) / 180;
+			      const x = 50 + 32 * Math.cos(rad);
+			      const y = 50 + 32 * Math.sin(rad);
+			      const largeArc = percent > 50 ? 1 : 0;
+			      return `
+			        <div style="text-align:center;">
+			          <svg width="120" height="120" style="margin:0 auto;display:block;">
+			            <circle cx="50" cy="50" r="38" fill="none" stroke="#f3f4f6" stroke-width="8"/>
+			            <path d="M 50 12 A 38 38 0 ${largeArc} 1 ${x} ${y}" fill="none" stroke="${color}" stroke-width="6" style="transition:all 0.5s ease;stroke-linecap:round;"/>
+			            <circle cx="50" cy="50" r="5" fill="${color}"/>
+			            <line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="2.5" style="transition:all 0.5s ease;stroke-linecap:round;"/>
+			          </svg>
+			          <h4 style="margin:8px 0 0;font-size:1.3rem;color:${color};font-weight:700;">${value}${label.includes('Avg') ? '%' : ''}</h4>
+			          <p style="margin:4px 0 0;font-size:0.85rem;color:#666;">${label}</p>
+			        </div>
+			      `;
+			    };
+			    const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+			    const totalCourses = (courses && courses.length) || 1;
+			    el.innerHTML = `
+			      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px;padding:20px;background:#f9fafb;border-radius:8px;">
+			        ${drawGauge('Courses Taken', stats.taken, totalCourses, '#1e40af')}
+			        ${drawGauge('Completed', stats.completed, stats.taken || 1, '#16a34a')}
+			        ${drawGauge('Avg Performance', stats.avgPerf, 100, '#dc2626')}
+			      </div>
+			    `;
+			  }
+			})();
+
+			// Render overall progress tracker from 0 — refactored into callable function
+			function updateOverallProgressTracker(){
+			  const user = window.lmsAuth && window.lmsAuth.currentUser && window.lmsAuth.currentUser();
+			  const courses = window.lmsApp && window.lmsApp.getCourses && window.lmsApp.getCourses();
+			  const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+			  const userResults = (user && results[user.username]) || {};
+			  
+			  console.log('[TRACKER_UPDATE]', {
+			    username: user && user.username,
+			    totalCourses: courses && courses.length,
+			    userResults: userResults
+			  });
+			  
+			  let totalLessons = 0;
+			  let completedLessons = 0;
+			  let enrolledCourses = 0;
+			  let pendingAssignments = 0;
+			  let upcomingExams = 0;
+			  
+			  // Count enrolled courses and completion
+			  if (courses && courses.length) {
+			    courses.forEach(c => {
+			      const courseRes = userResults[c.id] || {};
+			      const numLessons = (c.lessons && c.lessons.length) ? c.lessons.length : (c.lessons || 8);
+			      const completed = courseRes.completedLessons || 0;
+			      totalLessons += numLessons;
+			      completedLessons += completed;
+			      if (courseRes.enrolledAt) {
+			        enrolledCourses++;
+			        console.log(`[TRACKER] Course "${c.title}" (${c.id}) is enrolled (enrolledAt: ${courseRes.enrolledAt})`);
+			      } else {
+			        console.log(`[TRACKER] Course "${c.title}" (${c.id}) is NOT enrolled (courseRes:`, courseRes, ')');
+			      }
+			    });
+			  }
+			  
+			  // Count pending assignments (assignments without submission)
+			  const assignments = (window.lmsApp && window.lmsApp.getAssignments) ? window.lmsApp.getAssignments() : [];
+			  if (assignments && assignments.length) {
+			    assignments.forEach(a => {
+			      if (user && a.enrolledStudents && a.enrolledStudents.indexOf(user.username) !== -1) {
+			        const submitted = userResults[a.id] && userResults[a.id].submittedAt;
+			        if (!submitted) pendingAssignments++;
+			      }
+			    });
+			  }
+			  
+			  // Count upcoming exams
+			  const now = new Date();
+			  if (courses && courses.length) {
+			    courses.forEach(c => {
+			      const exams = window.lmsApp && window.lmsApp.getExamsByCourse && window.lmsApp.getExamsByCourse(c.id);
+			      if (exams && exams.length) {
+			        exams.forEach(e => {
+			          const startTime = new Date(e.startTime);
+			          if (startTime > now) upcomingExams++;
+			        });
+			      }
+			    });
+			  }
+			  
+			  const progressPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+			  try { document.getElementById('progressPercentText').textContent = progressPercent + '%'; } catch (e) {}
+			  try { document.getElementById('coursesEnrolledText').textContent = enrolledCourses; } catch (e) {}
+			  try { document.getElementById('pendingAssignmentsText').textContent = pendingAssignments; } catch (e) {}
+			  try { document.getElementById('upcomingExamsText').textContent = upcomingExams; } catch (e) {}
+			  try { document.getElementById('progressBarFill').style.width = 0 + '%'; } catch (e) {}
+			}
+			updateOverallProgressTracker();
+
+		// Listen for enrollment updates and refresh tracker instantly
+		window.addEventListener('lms:enrollment-updated', function() {
+		  console.log('[TRACKER] Received lms:enrollment-updated event, updating tracker...');
+		  try { 
+		    updateOverallProgressTracker(); 
+		    console.log('[TRACKER] Tracker updated successfully');
+		  } catch (e) { 
+		    console.error('Failed to update tracker on enrollment:', e); 
+		  }
+		});
+
+		// Listen for progress updates and refresh tracker
+		window.addEventListener('lms:progress-updated', function() {
+		  console.log('[TRACKER] Received lms:progress-updated event, updating tracker...');
+		  try { 
+		    updateOverallProgressTracker();
+		    console.log('[TRACKER] Tracker updated successfully');
+		  } catch (e) { 
+		    console.error('Failed to update tracker on progress:', e); 
+		  }
+		});
+
+			// Menu toggle
+			const menuToggle = document.getElementById('menuToggle');
+			const menuDropdown = document.getElementById('menuDropdown');
+			const headerMenu = document.getElementById('headerMenu');
+			
+			menuToggle.addEventListener('click', function (e) {
+				e.stopPropagation();
+				headerMenu.classList.toggle('open');
+				menuToggle.setAttribute('aria-expanded', headerMenu.classList.contains('open') ? 'true' : 'false');
+			});
+
+			// Close menu when clicking outside
+			document.addEventListener('click', function (ev) {
+				if (!headerMenu.contains(ev.target)) {
+					headerMenu.classList.remove('open');
+					menuToggle.setAttribute('aria-expanded', 'false');
+				}
+			});
+
+			// Dark mode toggle
+			const darkModeToggle = document.getElementById('darkModeToggle');
+			if (darkModeToggle) {
+				const prefersDark = localStorage.getItem('lms_dark_mode') === 'true';
+				if (prefersDark) {
+					document.documentElement.setAttribute('data-theme', 'dark');
+					darkModeToggle.textContent = '☀️ Light Mode';
+				}
+
+				darkModeToggle.addEventListener('click', function (e) {
+					e.preventDefault();
+					e.stopPropagation();
+					const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+					if (isDark) {
+						document.documentElement.removeAttribute('data-theme');
+						localStorage.setItem('lms_dark_mode', 'false');
+						darkModeToggle.textContent = '🌙 Dark Mode';
+					} else {
+						document.documentElement.setAttribute('data-theme', 'dark');
+						localStorage.setItem('lms_dark_mode', 'true');
+						darkModeToggle.textContent = '☀️ Light Mode';
+					}
+				});
+			}
+
+			// Logout
+			const logoutLink = document.getElementById('logoutLink');
+			if (logoutLink) {
+				logoutLink.addEventListener('click', function (e) {
+					e.preventDefault();
+					e.stopPropagation();
+					if (window.lmsAuth && window.lmsAuth.logout) {
+						window.lmsAuth.logout();
+					}
+				});
+			}
+
+			// Course Material link: no course selection required
+			const courseMaterialLink = document.getElementById('linkCourseMaterial');
+			if (courseMaterialLink) {
+				courseMaterialLink.addEventListener('click', function (e) {
+					e.preventDefault();
+					window.location.href = 'adminmaterialstudent.html';
+				});
+			}
+
+
+
+			// Assignments link: no course selection required
+			const assignmentsLink = document.getElementById('linkAssignments');
+			if (assignmentsLink) {
+				assignmentsLink.addEventListener('click', function (e) {
+					e.preventDefault();
+					window.location.href = 'assignmentstudentpage.html';
+				});
+			}
+
+					window.lmsApp && window.lmsApp.renderDashboard();
+
+					// Materials feed rendering: aggregate admin-uploaded media (global and per-course)
+					function collectMaterials() {
+						const globalMats = (window.lmsApp && window.lmsApp.getMaterials) ? window.lmsApp.getMaterials() : [];
+						const courses = (window.lmsApp && window.lmsApp.getCourses) ? window.lmsApp.getCourses() : [];
+						const courseMats = [];
+						(courses || []).forEach(c => {
+							(c.materials || []).forEach(m => {
+								courseMats.push(Object.assign({}, m, { courseId: c.id, level: c.level || null, department: c.department || null, adminEmail: c.ownerEmail || null }));
+							});
+						});
+						const normalizedGlobal = (globalMats || []).map(m => Object.assign({}, m, { type: m.type || (m.url ? 'link' : 'image'), data: m.data || m.url || null, title: m.title || '', level: m.level || null, department: m.department || null }));
+						const all = normalizedGlobal.concat(courseMats || []);
+						// Only images/videos
+						return (all || []).filter(x => x && (x.type === 'image' || x.type === 'video'));
+					}
+
+					function renderMaterialsFeed() {
+						const feed = document.getElementById('materialsFeed');
+						if (!feed) return;
+						const level = document.getElementById('matLevelFilter').value || '';
+						const dept = document.getElementById('matDeptFilter').value || '';
+						const mats = collectMaterials();
+						let filtered = mats.filter(m => {
+							if (level && m.level && String(m.level) !== String(level)) return false;
+							if (level && !m.level && !m.isGeneral && !m.general) return false;
+							if (dept && m.department && String(m.department) !== String(dept)) return false;
+							return true;
+						});
+						if (!filtered.length) {
+							feed.innerHTML = '<p style="color:#666;padding:18px;">No media available for selected filters.</p>';
+							return;
+						}
+						let html = '';
+						filtered.forEach(m => {
+							const title = m.title || (m.description || 'Untitled');
+							const badges = [];
+							if (m.level) badges.push(`<span style="background:#e0e7ff;color:#4338ca;padding:4px 8px;border-radius:12px;font-size:0.75rem;margin-right:6px;">${m.level}L</span>`);
+							if (m.department) badges.push(`<span style="background:#fce7f3;color:#be185d;padding:4px 8px;border-radius:12px;font-size:0.75rem;margin-right:6px;">${m.department}</span>`);
+							html += `<div style="background:#fff;border:1px solid #eef2f7;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+								<div style="flex:0 0 160px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+									${m.type === 'image' ? `<img src="${m.data}" style="width:100%;height:160px;object-fit:cover;border-radius:6px;">` : `<video src="${m.data}" controls style="width:100%;height:160px;object-fit:cover;border-radius:6px;" preload="metadata"></video>`}
+								</div>
+								<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+									<div style="flex:1;min-width:0;">
+										<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
+										<div style="font-size:0.85rem;color:#6b7280;margin-top:4px;">Uploaded by ${m.adminName || m.adminEmail || (m.adminEmail? m.adminEmail : 'Admin')}</div>
+										<div style="margin-top:6px;">${badges.join('')}</div>
+									</div>
+									<div style="flex:0 0 120px;text-align:right;">
+										${m.courseId ? `<a href="courseviewerpage.html?id=${m.courseId}" style="display:inline-block;padding:8px 10px;border-radius:6px;background:#0ea5e9;color:#fff;text-decoration:none;">Open Course</a>` : `<a href="#" style="display:inline-block;padding:8px 10px;border-radius:6px;background:#64748b;color:#fff;text-decoration:none;">Open</a>`}
+									</div>
+								</div>
+							</div>`;
+						});
+						feed.innerHTML = html;
+					}
+
+					// initial render (no dashboard filters; course material page provides filtering)
+					renderMaterialsFeed();
+
+					function collectAssignments() {
+						const assignments = (window.lmsApp && window.lmsApp.getAssignments) ? window.lmsApp.getAssignments() : [];
+						const courses = (window.lmsApp && window.lmsApp.getCourses) ? window.lmsApp.getCourses() : [];
+						const courseAttached = [];
+						(courses || []).forEach(c => {
+							(c.materials || []).forEach(m => {
+								if (m && m.isAssignment) {
+									courseAttached.push(Object.assign({}, { id: m.id, title: m.title, description: m.description, data: m.data, courseId: c.id, adminName: c.ownerEmail, createdAt: m.createdAt || Date.now() }));
+								}
+							});
+						});
+						return (assignments || []).concat(courseAttached || []);
+					}
+
+					function renderAssignmentsFeed() {
+						const feed = document.getElementById('assignmentsFeed');
+						if (!feed) return;
+						const levelEl = document.getElementById('matLevelFilter');
+						const deptEl = document.getElementById('matDeptFilter');
+						const level = (levelEl && levelEl.value) || '';
+						const dept = (deptEl && deptEl.value) || '';
+						let items = collectAssignments();
+						items = (items || []).filter(i => {
+							if (level && i.level && String(i.level) !== String(level)) return false;
+							if (dept && i.department && String(i.department) !== String(dept)) return false;
+							return true;
+						});
+						if (!items.length) { feed.innerHTML = '<p style="color:#666;padding:18px;">No assignments available for selected filters.</p>'; return; }
+						let html = '';
+						items.forEach(it => {
+							const title = it.title || 'Untitled Assignment';
+							html += `<div style="background:#fff;border:1px solid #eef2f7;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+								<div style="flex:1;min-width:0;">
+									<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${title}</div>
+									<div style="font-size:0.85rem;color:#6b7280;margin-top:4px;">Uploaded by ${it.adminName || it.adminEmail || 'Instructor'}</div>
+								</div>
+								<div style="flex:0 0 120px;text-align:right;">
+									${it.courseId ? `<a href="courseviewerpage.html?id=${it.courseId}" style="display:inline-block;padding:8px 10px;border-radius:6px;background:#7c3aed;color:#fff;text-decoration:none;">Open Course</a>` : `<a href="#" style="display:inline-block;padding:8px 10px;border-radius:6px;background:#64748b;color:#fff;text-decoration:none;">Open</a>`}
+								</div>
+							</div>`;
+						});
+						feed.innerHTML = html;
+					}
+
+					renderAssignmentsFeed();
+
+					// listen for assignment updates to re-render
+					window.addEventListener && window.addEventListener('lms:assignments-updated', function () { try { renderAssignmentsFeed(); } catch (e) {} });
+				</script>
+
+				<script>
+				// Global delegated handlers for logout, dark-mode toggle, and take-course
+				// Listen for cross-page progress updates and re-render all progress UI
+				window.addEventListener && window.addEventListener('lms:progress-updated', function () {
+					try { updateOverallProgressTracker(); } catch (e) {}
+					try { updatePerCourseProgress(); } catch (e) {}
+					try { window.lmsApp && window.lmsApp.renderDashboard && window.lmsApp.renderDashboard(); } catch (e) {}
+				});
+					document.addEventListener('click', function (e) {
+						const logoutBtn = e.target.closest('[data-action="logout"]');
+						if (logoutBtn) {
+							// allow actual link href navigation while also cleaning up via API if available
+							if (window.lmsAuth && window.lmsAuth.logout) {
+								// call logout (it will redirect appropriately)
+								window.lmsAuth.logout();
+								e.preventDefault();
+							} else {
+								// fallback: navigate to login page
+								// only prevent default if the element has no href
+								if (!logoutBtn.getAttribute('href')) e.preventDefault();
+								window.location.href = logoutBtn.getAttribute('href') || 'login.html';
+							}
+							return;
+						}
+
+						const toggle = e.target.closest('[data-action="toggle-dark"]');
+						if (toggle) {
+							e.preventDefault();
+							const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+							if (isDark) {
+								document.documentElement.removeAttribute('data-theme');
+								localStorage.setItem('lms_dark_mode', 'false');
+								toggle.textContent = '🌙 Dark Mode';
+							} else {
+								document.documentElement.setAttribute('data-theme', 'dark');
+								localStorage.setItem('lms_dark_mode', 'true');
+								toggle.textContent = '☀️ Light Mode';
+							}
+							return;
+						}
+
+						const takeBtn = e.target.closest('[data-action="take-course"]');
+						if (takeBtn) {
+							e.preventDefault();
+							const id = takeBtn.getAttribute('data-id');
+							if (id && window.lmsApp && window.lmsApp.openCourseModal) {
+								window.lmsApp.openCourseModal(id);
+							}
+						}
+					});
+				</script>
+
+				<script>
+async function loadStudentProgress() {
+    const student = JSON.parse(localStorage.getItem("current_student"));
+    if (!student) {
+        console.error("No logged in student found.");
+        return;
+    }
+
+    // Fetch progress from Supabase
+    const { data, error } = await supabase
+        .from("course_progress")
+        .select("*")
+        .eq("user_id", student.id);
+
+    if (error) {
+        console.error("Error loading progress:", error);
+        return;
+    }
+
+    const progressData = data || [];
+
+    // Count total courses
+    const totalCourses = progressData.length;
+
+    // Get completed courses
+    const completedCourses = progressData.filter(c => c.progress >= 100).length;
+
+    // Example (you can adjust based on your design)
+    const pendingAssignments = Math.max(0, 10 - completedCourses);
+    const upcomingExams = Math.max(0, 7 - completedCourses);
+
+    // Calculate completion %
+    const percent = totalCourses === 0
+        ? 0
+        : Math.round((completedCourses / totalCourses) * 100);
+
+    // Update UI
+    document.getElementById("coursesEnrolledText").textContent = totalCourses;
+    document.getElementById("pendingAssignmentsText").textContent = pendingAssignments;
+    document.getElementById("upcomingExamsText").textContent = upcomingExams;
+    document.getElementById("progressPercentText").textContent = percent + "%";
+
+    document.getElementById("progressBarFill").style.width = percent + "%";
+}
+
+// Run on page load
+loadStudentProgress();
+
+	</script>
+
+	 
+               </body>
+</html>
+
+<script>
+	(function(){
+		const fileInput = document.getElementById("profilePicInput");
+		if (!fileInput) return;
+
+		fileInput.addEventListener("change", async function () {
+			const file = fileInput.files && fileInput.files[0];
+			if (!file) return alert("No file selected");
+
+			// get logged-in user
+			const { data: authData } = await supabase.auth.getUser();
+			if (!authData?.user) {
+				alert("Not logged in");
+				return;
+			}
+
+			const userId = authData.user.id;
+
+			// create filename like: userId.jpg
+			const fileExt = file.name.split('.').pop();
+			const fileName = `${userId}.${fileExt}`;
+			const filePath = `avatars/${fileName}`;
+
+			// upload to bucket
+			const { error: uploadError } = await supabase.storage
+				.from("profile_pic")
+				.upload(filePath, file, { upsert: true });
+
+			if (uploadError) {
+				console.log(uploadError);
+				alert("Upload failed");
+				return;
+			}
+
+			// get public URL
+			const { data } = supabase.storage
+				.from("profile_pic")
+				.getPublicUrl(filePath);
+
+			const avatarUrl = data && data.publicUrl;
+			console.log("Public URL:", avatarUrl);
+
+			// update DB (use `uid` column matching Supabase Auth UID)
+			const { error: dbError } = await supabase
+				.from("students")
+				.update({ avatar_url: avatarUrl, profile_pic: avatarUrl })
+				.eq("uid", userId);  // IMPORTANT: uid MUST match your student table auth UID
+
+			if (dbError) {
+				console.log(dbError);
+				alert("Error saving URL to database");
+				return;
+			}
+
+			// persist locally and update preview/header
+			try {
+				const raw = localStorage.getItem('lms_user');
+				const stored = raw ? JSON.parse(raw) : {};
+				stored.photo = avatarUrl;
+				localStorage.setItem('lms_user', JSON.stringify(stored));
+			} catch (e) { console.warn('localStorage set failed', e); }
+
+			const preview = document.getElementById('previewAvatar');
+			if (preview) { preview.src = avatarUrl; preview.style.display = 'inline-block'; }
+			const headerImg = document.getElementById('avatarImg'); if (headerImg) headerImg.src = avatarUrl;
+			const profileImg = document.getElementById('profile-img'); if (profileImg) profileImg.src = avatarUrl;
+			const initials = document.getElementById('previewInitials') || document.getElementById('avatarInitials'); if (initials) initials.style.display = 'none';
+
+			alert("Profile picture updated!");
+		});
+	})();
+</script>
+
+<script>
+(async function() {
+	try {
+		const { data: authData } = await supabase.auth.getUser();
+		const userId = authData?.user?.id;
+		if (!userId) return;
+
+		const { data: student, error } = await supabase
+			.from('students')
+			.select('avatar_url')
+			.eq('gen_ran_uid', userId)   // 👉 change this to match your database column
+			.single();
+
+		if (error) console.warn('Error fetching avatar:', error);
+
+		const img =
+			document.getElementById('avatarImg') ||
+			document.getElementById('profile-img') ||
+			document.getElementById('previewAvatar');
+
+		if (img) {
+			img.src = student?.avatar_url || 'default.png';
+		}
+
+	} catch (e) {
+		console.warn('Failed to load avatar', e);
+	}
+})();
+</script>
+

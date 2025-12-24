@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Course Viewer</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header class="site-header">
+		<div class="container">
+			<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">Course Viewer</h1>
+				<div id="headerMenu" class="header-menu">
+					<button id="menuToggle" class="menu-toggle" aria-haspopup="true" aria-expanded="false">☰</button>
+					<div id="menuDropdown" class="menu-dropdown">
+						<a href="dashboard.html">Dashboard</a>
+						<a href="editprofilestudent.html">Edit Profile</a>
+						<button id="darkModeToggle" class="menu-item-btn" data-action="toggle-dark">🌙 Dark Mode</button>
+						<hr style="margin: 6px 0; border: none; border-top: 1px solid #e2e8f0;">
+						<a href="login.html" id="logoutLink" class="logout-link" data-action="logout">Logout</a>
+					</div>
+				</div>
+		</div>
+	</header>
+
+	<main class="container dashboard-layout">
+		<section class="dashboard-main">
+			<h2 id="courseTitle">Course</h2>
+			<p id="courseDesc" style="color:#475569;"></p>
+
+			<div id="materialsArea">
+				<p>Loading materials...</p>
+			</div>
+		</section>
+	</main>
+
+	<script src="app.js"></script>
+	<script>
+		// Require auth for student
+		window.lmsAuth && window.lmsAuth.requireAuth && window.lmsAuth.requireAuth();
+		window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+
+		document.addEventListener('DOMContentLoaded', function () {
+			const params = new URLSearchParams(window.location.search);
+			const courseId = params.get('id');
+			const titleEl = document.getElementById('courseTitle');
+			const descEl = document.getElementById('courseDesc');
+			const area = document.getElementById('materialsArea');
+
+			// Add Back to Dashboard button
+			const backControls = document.createElement('div');
+			backControls.style.cssText = 'display:flex;gap:12px;align-items:center;margin:10px 0 14px 0;';
+			backControls.innerHTML = `
+				<a class="btn-back" href="dashboard.html" aria-label="Back to Dashboard"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 18l-6-6 6-6" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Back to Dashboard</a>
+			`;
+			area.parentNode.insertBefore(backControls, area);
+
+			if (!courseId) {
+				area.innerHTML = '<p>No course selected.</p>';
+				return;
+			}
+
+			const courses = window.lmsApp && window.lmsApp.getCourses ? window.lmsApp.getCourses() : [];
+			const course = courses.find(c => c.id === courseId);
+			if (!course) {
+				area.innerHTML = '<p>Course not found.</p>';
+				return;
+			}
+
+			titleEl.textContent = course.title || 'Course';
+			descEl.textContent = course.desc || '';
+
+			const materials = window.lmsApp && window.lmsApp.getCourseMaterials ? window.lmsApp.getCourseMaterials(courseId) : [];
+			if (!materials || materials.length === 0) {
+				area.innerHTML = '<p>No materials available for this course.</p>';
+				return;
+			}
+
+			// Render list of materials and allow viewing step-by-step
+			area.innerHTML = '';
+			materials.forEach(m => {
+				const div = document.createElement('div');
+				div.className = 'material-card';
+				div.innerHTML = `
+					<div class="material-row">
+						<div class="material-icon" aria-hidden="true">📄</div>
+						<div class="material-meta">
+							<h3 class="material-title">${m.title}</h3>
+							<p class="material-desc">${m.description || ''}</p>
+						</div>
+						<div class="material-actions">
+							<button class="btn open-material" data-id="${m.id}" style="background:#10b981;color:#fff;border:none;padding:8px;border-radius:6px;">Open</button>
+						</div>
+					</div>`;
+				area.appendChild(div);
+			});
+
+			// Open viewer when clicking Open
+			area.addEventListener('click', function (e) {
+				const btn = e.target.closest('.open-material');
+				if (!btn) return;
+				const matId = btn.getAttribute('data-id');
+				if (!matId) return;
+				openMaterial(matId, courseId);
+			});
+
+			function openMaterial(materialId, courseId) {
+				const mats = window.lmsApp && window.lmsApp.getCourseMaterials ? window.lmsApp.getCourseMaterials(courseId) : [];
+				const m = mats.find(x => x.id === materialId);
+				if (!m) return alert('Material not found');
+
+				// viewer overlay
+				const existing = document.getElementById('viewerOverlay'); if (existing) existing.remove();
+				const overlay = document.createElement('div'); overlay.id = 'viewerOverlay'; overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;';
+				const card = document.createElement('div'); card.style.cssText = 'width:100%;max-width:900px;background:#fff;border-radius:10px;padding:18px;max-height:90vh;overflow:auto;';
+				card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><h3 style="margin:0;">${m.title}</h3><button id="closeViewer" style="background:#f3f4f6;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;">Close</button></div>`;
+
+				const content = document.createElement('div');
+				if (m.type === 'image') content.innerHTML = `<img src="${m.data}" style="max-width:100%;border-radius:6px;">`;
+				else if (m.type === 'video') content.innerHTML = `<video controls style="width:100%;max-height:420px;border-radius:6px;"><source src="${m.data}" /></video>`;
+				else if (m.type === 'link') content.innerHTML = `<a href="${m.data}" target="_blank">Open Link</a>`;
+				content.innerHTML += `<div style="margin-top:12px;color:#475569;">${m.description||''}</div>`;
+
+				if (m.steps && m.steps.length) {
+					let idx = 0;
+					const stepsDiv = document.createElement('div'); stepsDiv.style.cssText = 'margin-top:12px;';
+					function renderStep() {
+						const s = m.steps[idx];
+						stepsDiv.innerHTML = `<div style="padding:12px;border-radius:6px;background:#f8fafc;border:1px solid #e6eef6;"><h4 style="margin:0 0 8px 0;">${s.title}</h4><div style="color:#475569;">${s.content}</div>${s.media?`<div style=\"margin-top:8px;\"><img src=\"${s.media}\" style=\"max-width:100%;border-radius:6px;\"/></div>`:''}</div>`;
+						pagerInfo.textContent = `Step ${idx+1} of ${m.steps.length}`;
+					}
+					const pager = document.createElement('div'); pager.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-top:8px;';
+					const prev = document.createElement('button'); prev.textContent = 'Previous'; prev.style.cssText='padding:8px 12px;border-radius:6px;border:none;background:#6b7280;color:#fff;';
+					const next = document.createElement('button'); next.textContent = 'Next'; next.style.cssText='padding:8px 12px;border-radius:6px;border:none;background:#16a34a;color:#fff;';
+					const pagerInfo = document.createElement('div'); pagerInfo.style.cssText='color:#475569;';
+					prev.addEventListener('click', function(){ if(idx>0) idx--; renderStep(); });
+					next.addEventListener('click', function(){ if(idx<m.steps.length-1) idx++; else alert('You have completed the steps'); renderStep(); });
+					pager.appendChild(prev); pager.appendChild(pagerInfo); pager.appendChild(next);
+					content.appendChild(stepsDiv); content.appendChild(pager);
+					renderStep();
+				}
+
+				card.appendChild(content);
+				overlay.appendChild(card);
+				document.body.appendChild(overlay);
+				document.getElementById('closeViewer').addEventListener('click', () => overlay.remove());
+			}
+		});
+	</script>
+</body>
+</html>

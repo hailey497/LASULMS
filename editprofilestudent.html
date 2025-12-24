@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>LASU LMS - Edit Profile</title>
+		<link rel="stylesheet" href="style.css">
+		<style>
+			body {
+				/* Use same dark navy as site header for consistent homepage feel */
+				background-color: #0f172a;
+				min-height: 100vh;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 20px;
+				font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+			}
+			.profile-container {
+				background: #fff;
+				border-radius: 16px;
+				box-shadow: 0 25px 50px rgba(0, 0, 0, 0.2);
+				max-width: 500px;
+				width: 100%;
+				padding: 45px;
+				position: relative;
+			}
+			.profile-container h2 {
+				text-align: center;
+				color: #1e293b;
+				margin-bottom: 30px;
+				font-size: 1.8rem;
+				font-weight: 700;
+			}
+			.profile-preview {
+				text-align: center;
+				margin-bottom: 35px;
+			}
+			.profile-avatar {
+				width: 110px;
+				height: 110px;
+				border-radius: 50%;
+				border: 5px solid #0369a1;
+				object-fit: cover;
+				box-shadow: 0 4px 12px rgba(3, 105, 161, 0.3);
+			}
+			.profile-initials {
+				width: 110px;
+				height: 110px;
+				border-radius: 50%;
+				background: linear-gradient(135deg, #0284c7, #0891b2);
+				color: #fff;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				font-size: 2.5rem;
+				font-weight: 700;
+				margin: 0 auto;
+				box-shadow: 0 4px 12px rgba(3, 105, 161, 0.3);
+			}
+			.form-group {
+				margin-bottom: 22px;
+			}
+			.form-group label {
+				display: block;
+				color: #1f2937;
+				font-weight: 600;
+				margin-bottom: 8px;
+				font-size: 0.95rem;
+			}
+			.form-group input {
+				width: 100%;
+				padding: 12px 14px;
+				border: 2px solid #e5e7eb;
+				border-radius: 8px;
+				font-size: 0.95rem;
+				transition: all 0.3s;
+				box-sizing: border-box;
+				background: #f8fafc;
+			}
+			.form-group input:focus {
+				outline: none;
+				border-color: #0284c7;
+				background: #fff;
+				box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+			}
+			.form-group input[type="file"] {
+				padding: 8px 0;
+				cursor: pointer;
+				border: none;
+				background: transparent;
+			}
+			.btn-save {
+				width: 100%;
+				padding: 13px;
+				background: linear-gradient(135deg, #0284c7, #0891b2);
+				color: #fff;
+				border: none;
+				border-radius: 8px;
+				font-size: 1rem;
+				font-weight: 600;
+				cursor: pointer;
+				transition: all 0.3s;
+				margin-top: 15px;
+				box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+			}
+			.btn-save:hover {
+				transform: translateY(-2px);
+				box-shadow: 0 8px 20px rgba(2, 132, 199, 0.4);
+			}
+			.btn-save:active {
+				transform: translateY(0);
+			}
+			.back-link {
+				display: block;
+				text-align: center;
+				color: #0284c7;
+				text-decoration: none;
+				margin-top: 20px;
+				font-weight: 600;
+				transition: all 0.2s;
+				font-size: 0.95rem;
+			}
+			.back-link:hover {
+				color: #0369a1;
+				text-decoration: underline;
+			}
+			.upload-spinner {
+				position: absolute; inset: 0; display:flex; align-items:center; justify-content:center;
+				background: rgba(255,255,255,0.6); border-radius:16px; z-index:10;
+			}
+			.spinner { width:48px; height:48px; border:5px solid rgba(0,0,0,0.08); border-top-color: #0369a1; border-radius:50%; animation: spin 1s linear infinite; }
+			@keyframes spin { to { transform: rotate(360deg); } }
+		</style>
+	</head>
+	<body>
+		<div class="profile-container">
+			<div id="uploadSpinner" class="upload-spinner" style="display:none;">
+				<div class="spinner"></div>
+			</div>
+
+			<h2>Edit Profile</h2>
+			<div class="profile-preview">
+				<img id="previewAvatar" class="profile-avatar" src="" alt="avatar" />
+				<div id="previewInitials" class="profile-initials"></div>
+			</div>
+
+			<div class="form-group">
+				<label for="firstName">First Name</label>
+				<input id="firstName" type="text" placeholder="First name">
+			</div>
+			<div class="form-group">
+				<label for="surname">Surname</label>
+				<input id="surname" type="text" placeholder="Surname">
+			</div>
+			<div class="form-group">
+				<label for="email">Email</label>
+				<input id="email" type="email" placeholder="you@example.com">
+			</div>
+			<div class="form-group">
+				<label for="photoFile">Profile Photo</label>
+				<input id="photoFile" type="file" accept="image/*">
+			</div>
+
+			<button id="saveProfile" class="btn-save">Save Profile</button>
+			<a href="dashboard.html" class="back-link">← Back to Dashboard</a>
+		</div>
+
+		<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+		<script>
+			// Robust session & upload handler for edit profile page
+			// - prefers `lms_user` in localStorage
+			// - falls back to legacy `current_student`
+			// - uses canonical storage bucket `profile_pic`
+			// - writes `avatar_url` and `profile_pic` to DB
+			// - defensive logs and no hard-blocking redirects
+
+			const supabaseClient = window.supabase.createClient(
+				'https://mpqzzmekoptauosqkekj.supabase.co',
+				'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1wcXp6bWVrb3B0YXVvc3FrZWtqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxODk0OTcsImV4cCI6MjA3OTc2NTQ5N30.xcd0OLF5cMPpMyBV7B1hJVnUOqHPZzhuNnxa9B-zDKA'
+			);
+
+			// Read session safely
+			let session = {};
+			try { session = JSON.parse(localStorage.getItem('lms_user') || '{}'); } catch (e) { console.warn('lms_user parse failed', e); }
+			if (!session || Object.keys(session).length === 0) {
+				try { session = JSON.parse(localStorage.getItem('current_student') || '{}'); } catch (e) { console.warn('legacy student parse failed', e); }
+			}
+
+			// If lms_user exists but lacks an identifier (matric/uid), try merging `current_student` to recover matric
+			if (!(session.uid || session.id || session.matric || session.gen_ran_uid || session.admin_id)) {
+				try {
+					const csRaw = localStorage.getItem('current_student');
+					if (csRaw) {
+						const cs = JSON.parse(csRaw);
+						if (cs && (cs.matric || cs.uid || cs.id)) {
+							console.log('Recovered session id from current_student');
+							// prefer canonical keys when available
+							session = Object.assign({}, session, cs);
+						}
+					}
+				} catch (e) { console.warn('Failed to merge current_student into session', e); }
+			}
+
+			const isStudent = !session || session.role !== 'admin';
+			const userId = session.uid || session.id || session.matric || session.gen_ran_uid || session.admin_id;
+
+			if (!userId) {
+				console.error('No user session found; cannot edit profile');
+				// Show friendly message instead of redirecting immediately
+				document.body.innerHTML = '<div style="padding:30px;font-family:inherit;max-width:720px;margin:40px auto;background:#fff;border-radius:10px;"> <h3 style="color:#111">Not signed in</h3> <p>Please sign in to edit your profile. <a href="login.html">Go to Login</a></p></div>';
+				throw new Error('Missing user session');
+			}
+
+			// Elements
+			const avatar = document.getElementById('previewAvatar');
+			const initials = document.getElementById('previewInitials');
+
+			// Populate form values
+			document.getElementById('firstName').value = session.firstname || session.firstName || '';
+			document.getElementById('surname').value = session.surname || '';
+			document.getElementById('email').value = session.schoolemail || session.email || '';
+
+			// Show picture or initials
+			const picUrl = session.photo || session.avatar_url || session.profile_pic_url || session.profile_pic || '';
+			if (picUrl) {
+				avatar.src = picUrl;
+				avatar.style.display = 'block';
+				initials.style.display = 'none';
+			} else {
+				const name = `${session.firstname || session.firstName || ''} ${session.surname || ''}`.trim() || userId;
+				initials.textContent = name.split(' ').map(n => n[0] || '').join('').toUpperCase().slice(0,2) || 'S';
+			}
+
+			// Upload handler
+			document.getElementById('photoFile').onchange = async (e) => {
+				const file = e.target.files[0];
+				if (!file) return;
+				document.getElementById('uploadSpinner').style.display = 'flex';
+				try {
+					const ext = file.name.split('.').pop();
+					const fileName = `${userId}_${Date.now()}.${ext}`;
+
+					const { error: uploadError } = await supabaseClient.storage.from('profile_pic').upload(`avatars/${fileName}`, file, { upsert: true });
+					if (uploadError) {
+						console.error('Upload failed', uploadError);
+						alert('Upload failed: ' + (uploadError.message || JSON.stringify(uploadError)));
+						return;
+					}
+
+					const { data } = await supabaseClient.storage.from('profile_pic').getPublicUrl(`avatars/${fileName}`);
+					const publicUrl = data && data.publicUrl ? data.publicUrl : null;
+					if (!publicUrl) {
+						console.error('No publicUrl returned', data);
+						alert('Failed to get public URL for uploaded image');
+						return;
+					}
+
+					// Ensure the user is authenticated with Supabase (Row Level Security requires JWT identity)
+					try {
+						const { data: authData, error: authErr } = await supabaseClient.auth.getUser();
+						const authUser = authData && authData.user ? authData.user : null;
+						if (!authUser) {
+							console.warn('No authenticated user found - RLS may block DB updates');
+							alert('You must be signed in to update your profile. Please sign in and try again.');
+							return;
+						}
+
+						// Update DB (students.uid or admins.auth_id) using authenticated user id
+						let updateRes;
+						if (isStudent) {
+							updateRes = await supabaseClient.from('students').update({ avatar_url: publicUrl, profile_pic: publicUrl }).eq('uid', authUser.id);
+						} else {
+							updateRes = await supabaseClient.from('admins').update({ avatar_url: publicUrl, profile_pic: publicUrl }).eq('auth_id', authUser.id);
+						}
+
+						if (updateRes.error) {
+							console.error('DB update error', updateRes.error);
+							// If RLS is enabled and blocked the update, provide guidance
+							if (updateRes.error.details && updateRes.error.details.toLowerCase().includes('row level security')) {
+								alert('Update blocked by Row Level Security. Ensure your Supabase table policy allows the authenticated user to update their own row (e.g., USING (auth.uid() = uid)).');
+							} else {
+								alert('Saved to storage but failed to update profile: ' + updateRes.error.message);
+							}
+							return;
+						}
+					} catch (err) {
+						console.error('Auth check or DB update failed', err);
+						alert('An unexpected error occurred while saving profile to database. See console for details.');
+						return;
+					}
+
+					// Persist session and update UI
+					session.photo = publicUrl;
+					session.avatar_url = publicUrl;
+					localStorage.setItem('lms_user', JSON.stringify(session));
+					avatar.src = publicUrl;
+					avatar.style.display = 'block';
+					initials.style.display = 'none';
+					alert('Profile picture updated!');
+				} catch (err) {
+					console.error('Upload error', err);
+					alert('An unexpected error occurred. See console for details.');
+				} finally {
+					document.getElementById('uploadSpinner').style.display = 'none';
+				}
+			};
+
+			// Save info handler
+			document.getElementById('saveProfile').onclick = async () => {
+				const updates = {
+					firstname: document.getElementById('firstName').value.trim(),
+					surname: document.getElementById('surname').value.trim(),
+					schoolemail: document.getElementById('email').value.trim() || null
+				};
+				try {
+					let res;
+					if (isStudent) res = await supabaseClient.from('students').update(updates).eq('uid', userId);
+					else res = await supabaseClient.from('admins').update(updates).eq('auth_id', userId);
+					if (res.error) {
+						console.error('Save error', res.error);
+						alert('Error saving profile: ' + res.error.message);
+						return;
+					}
+					Object.assign(session, updates);
+					localStorage.setItem('lms_user', JSON.stringify(session));
+					alert('Profile saved successfully!');
+				} catch (err) {
+					console.error('Unexpected save error', err);
+					alert('An unexpected error occurred. See console for details.');
+				}
+			};
+		</script>
+	</body>
+</html>

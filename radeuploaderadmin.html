@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width,initial-scale=1">
+		<title>Grade Management - Admin Dashboard</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="container">
+				<div id="profileSection" class="profile" aria-hidden="true"></div>
+				<h1 class="brand">LAGOS STATE UNIVERSITY</h1>
+				<!-- Top-right logout button -->
+				<div id="headerMenu" class="header-menu" style="display:flex;align-items:center;justify-content:flex-end;">
+					<button id="logoutTopBtn" style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;">Logout</button>
+				</div>
+			</div>
+		</header>
+
+		<main class="container dashboard-layout">
+			<aside class="sidebar" aria-label="Primary">
+				<nav class="sidebar-nav">
+					<ul>
+						<li><a href="admindashboard.html">Admin Dashboard</a></li>
+						<li><a href="adminexams.html">Exam Management</a></li>
+						<li><a href="radeuploaderadmin.html" style="color:#2563eb;font-weight:700;">Grade Exams</a></li>
+						<li><a href="adminmessage.html">Messages</a></li>
+					</ul>
+				</nav>
+			</aside>
+
+			<section class="dashboard-main">
+				<h2>Grade Management System</h2>
+				<p>Upload and manage student grades for subjective exams</p>
+				<div id="gradeContent" style="margin-top:20px;"></div>
+			</section>
+		</main>
+
+		<script src="app.js"></script>
+		<script>
+			// Ensure admin is signed in
+			window.lmsAuth && window.lmsAuth.requireAuth();
+			const user = window.lmsAuth && window.lmsAuth.currentUser();
+			if (!user || user.role !== 'admin') {
+				window.location.href = 'adminlogin.html';
+			}
+
+			// Initialize header
+			window.lmsApp && window.lmsApp.initHeader && window.lmsApp.initHeader();
+
+			const adminEmail = (user.email || '').toLowerCase();
+			const gradeContent = document.getElementById('gradeContent');
+
+			// Navigation links
+			const dashboardLink = document.querySelector('a[href="admindashboard.html"]');
+			const examsLink = document.querySelector('a[href="adminexams.html"]');
+			const messagesLink = document.querySelector('a[href="adminmessage.html"]');
+
+			// Default view: Manage Grades
+			function renderManageGrades() {
+				const allExams = window.lmsApp && window.lmsApp.getExamsByAdmin ? window.lmsApp.getExamsByAdmin(adminEmail) : [];
+				const subjExams = (allExams || []).filter(e => e.type === 'subjective');
+
+				let html = `<div style="margin-bottom:12px;"><h3 style="margin:0;">Select Exam to Grade</h3></div>`;
+
+				if (!subjExams || !subjExams.length) {
+					html += `<div style="background:#fff;padding:12px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">No subjective exams available.</div>`;
+				} else {
+					html += '<div style="display:grid;gap:8px;">';
+					subjExams.forEach(exam => {
+						// Count students who took this exam
+						const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+						let studentCount = 0;
+						Object.keys(results).forEach(username => {
+							if (results[username] && results[username][exam.id]) {
+								studentCount++;
+							}
+						});
+
+						html += `
+							<div style="background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);display:flex;justify-content:space-between;align-items:center;border-left:4px solid #3b82f6;">
+								<div style="flex:1;">
+									<div style="font-weight:700;font-size:1.1rem;">${exam.name}</div>
+									<div style="font-size:0.85rem;color:#6b7280;margin-top:4px;">
+										<span style="margin-right:16px;">📊 ${studentCount} student${studentCount !== 1 ? 's' : ''} took exam</span>
+										<span>ID: ${exam.id.substring(0, 8)}...</span>
+									</div>
+								</div>
+								<button class="selectExamBtn" data-id="${exam.id}" style="background:#3b82f6;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:500;">Grade Students</button>
+							</div>`;
+					});
+					html += '</div>';
+				}
+
+				gradeContent.innerHTML = html;
+
+				// Wire select exam buttons
+				document.querySelectorAll('.selectExamBtn').forEach(btn => {
+					btn.addEventListener('click', function () {
+						const examId = btn.getAttribute('data-id');
+						const exam = subjExams.find(e => e.id === examId);
+						if (exam) renderGradeStudents(exam);
+					});
+				});
+			}
+
+			// Grade students for a specific exam
+			function renderGradeStudents(exam) {
+				const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+				const users = JSON.parse(localStorage.getItem('lms_users') || '[]');
+
+				// Find students who took this exam
+				let studentGrades = [];
+				Object.keys(results).forEach(username => {
+					const userRes = results[username];
+					if (userRes && userRes[exam.id]) {
+						const student = users.find(u => u.username === username);
+						studentGrades.push({
+							username: username,
+							name: student ? (student.name || student.firstname + ' ' + (student.surname || '')) : username,
+							email: student ? student.email : '',
+							level: student ? student.level : '',
+							currentGrade: userRes[exam.id].grade || '',
+							gradedAt: userRes[exam.id].gradedAt || null
+						});
+					}
+				});
+
+				let html = `
+					<div style="margin-bottom:16px;padding:12px;background:#f0f9ff;border-radius:6px;border-left:4px solid #0ea5e9;display:flex;justify-content:space-between;align-items:center;">
+						<div>
+							<h3 style="margin:0;font-size:1.1rem;">${exam.name}</h3>
+							<p style="margin:4px 0 0;font-size:0.9rem;color:#6b7280;">Total Students: ${studentGrades.length}</p>
+						</div>
+						<button id="backToExams" style="background:#fff;color:#0ea5e9;border:2px solid #0ea5e9;padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:500;">← Back</button>
+					</div>`;
+
+				if (!studentGrades.length) {
+					html += '<div style="background:#fff;padding:12px;border-radius:8px;">No students have taken this exam yet.</div>';
+				} else {
+					html += `
+						<div style="background:#fff;padding:16px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+							<div style="display:grid;grid-template-columns:2fr 1fr 1fr 100px;gap:12px;margin-bottom:12px;padding-bottom:12px;border-bottom:2px solid #e5e7eb;font-weight:600;font-size:0.9rem;">
+								<div>Student Name / Email</div>
+								<div>Level</div>
+								<div>Current Grade</div>
+								<div>Action</div>
+							</div>
+							<div id="studentsList" style="display:grid;gap:8px;max-height:500px;overflow-y:auto;"></div>
+							<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;">
+								<button id="saveAllGradesBtn" style="background:#16a34a;color:#fff;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:500;">💾 Save All Grades</button>
+							</div>
+						</div>`;
+				}
+
+				gradeContent.innerHTML = html;
+
+				// Render student list
+				const studentsList = document.getElementById('studentsList');
+				studentGrades.forEach((sg, idx) => {
+					let statusColor = sg.currentGrade ? '#10b981' : '#ef4444';
+					let statusText = sg.currentGrade ? '✓ Graded' : '✗ Pending';
+
+					const row = document.createElement('div');
+					row.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr 100px;gap:12px;align-items:center;padding:12px;background:#f9fafb;border-radius:6px;border-left:4px solid ' + statusColor + ';';
+					row.innerHTML = `
+						<div>
+							<div style="font-weight:600;color:#1f2937;">${sg.name}</div>
+							<div style="font-size:0.85rem;color:#6b7280;">${sg.email}</div>
+						</div>
+						<div style="font-size:0.9rem;">${sg.level || 'N/A'}</div>
+						<input type="text" class="grade-input" data-username="${sg.username}" placeholder="0-100 or A, B+, etc." value="${sg.currentGrade}" style="padding:6px;border:1px solid #d1d5db;border-radius:4px;width:100%;">
+						<div style="text-align:center;font-size:0.85rem;color:${statusColor};font-weight:500;">${statusText}</div>
+					`;
+					studentsList.appendChild(row);
+				});
+
+				// Back button
+				document.getElementById('backToExams').addEventListener('click', renderManageGrades);
+
+				// Save all grades
+				document.getElementById('saveAllGradesBtn').addEventListener('click', function () {
+					const inputs = gradeContent.querySelectorAll('.grade-input');
+					let gradeCount = 0;
+					const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+
+					inputs.forEach(input => {
+						const username = input.getAttribute('data-username');
+						const grade = input.value.trim();
+						if (grade) {
+							results[username] = results[username] || {};
+							results[username][exam.id] = results[username][exam.id] || {};
+							results[username][exam.id].grade = grade;
+							results[username][exam.id].gradedAt = Date.now();
+							gradeCount++;
+						}
+					});
+
+					localStorage.setItem('lms_results', JSON.stringify(results));
+					alert(`✓ Grades saved for ${gradeCount} student${gradeCount !== 1 ? 's' : ''}`);
+					renderManageGrades();
+				});
+			}
+
+			// Bulk upload view
+			function renderBulkUpload() {
+				let html = `
+					<div style="background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+						<h3 style="margin-top:0;">Bulk Upload Grades via CSV</h3>
+						<div style="margin:16px 0;padding:12px;background:#f0f9ff;border-radius:6px;border-left:4px solid #0ea5e9;">
+							<p style="margin:0 0 8px;font-weight:600;">CSV Format:</p>
+							<code style="font-size:0.85rem;color:#374151;display:block;padding:8px;background:#fff;border-radius:4px;overflow-x:auto;">username,exam_id,grade
+john_doe,exam123,85
+jane_smith,exam123,92
+bob_wilson,exam123,A</code>
+						</div>
+
+						<div style="margin:16px 0;">
+							<label style="display:block;margin-bottom:8px;font-weight:600;">Select CSV File:</label>
+							<input id="csvFileInput" type="file" accept=".csv" style="padding:8px;border:1px solid #d1d5db;border-radius:6px;width:100%;">
+						</div>
+
+						<div id="csvPreview" style="margin:16px 0;max-height:300px;overflow-y:auto;display:none;">
+							<label style="font-weight:600;display:block;margin-bottom:8px;">Preview:</label>
+							<div id="previewTable" style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:12px;overflow-x:auto;"></div>
+						</div>
+
+						<div style="display:flex;gap:8px;margin-top:16px;">
+							<button id="previewBtn" style="background:#3b82f6;color:#fff;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:500;">👁️ Preview CSV</button>
+							<button id="uploadBtn" style="background:#16a34a;color:#fff;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;font-weight:500;">📤 Upload Grades</button>
+							<button id="backToBulk" style="background:#f3f4f6;border:1px solid #d1d5db;padding:10px 16px;border-radius:6px;cursor:pointer;">← Back</button>
+						</div>
+					</div>`;
+
+				gradeContent.innerHTML = html;
+
+				let csvData = [];
+
+				document.getElementById('csvFileInput').addEventListener('change', function (e) {
+					const file = e.target.files[0];
+					if (file) {
+						const reader = new FileReader();
+						reader.onload = function (evt) {
+							const csv = evt.target.result;
+							const lines = csv.trim().split('\n');
+							csvData = [];
+							// Parse CSV
+							for (let i = 1; i < lines.length; i++) {
+								if (lines[i].trim()) {
+									const [username, examId, grade] = lines[i].split(',').map(s => s.trim());
+									if (username && examId && grade) {
+										csvData.push({ username, examId, grade });
+									}
+								}
+							}
+							document.getElementById('csvPreview').style.display = 'block';
+							renderCsvPreview();
+						};
+						reader.readAsText(file);
+					}
+				});
+
+				function renderCsvPreview() {
+					const table = document.getElementById('previewTable');
+					if (!csvData.length) {
+						table.innerHTML = '<p style="color:#999;">No valid data in CSV</p>';
+						return;
+					}
+					let html = `
+						<table style="width:100%;border-collapse:collapse;">
+							<thead style="background:#e5e7eb;">
+								<tr style="border-bottom:2px solid #d1d5db;">
+									<th style="padding:8px;text-align:left;font-weight:600;">Username</th>
+									<th style="padding:8px;text-align:left;font-weight:600;">Exam ID</th>
+									<th style="padding:8px;text-align:left;font-weight:600;">Grade</th>
+								</tr>
+							</thead>
+							<tbody>`;
+					csvData.forEach(row => {
+						html += `
+							<tr style="border-bottom:1px solid #e5e7eb;">
+								<td style="padding:8px;">${row.username}</td>
+								<td style="padding:8px;font-size:0.85rem;color:#6b7280;">${row.examId.substring(0, 12)}...</td>
+								<td style="padding:8px;font-weight:600;color:#16a34a;">${row.grade}</td>
+							</tr>`;
+					});
+					html += `</tbody></table>`;
+					table.innerHTML = html;
+				}
+
+				document.getElementById('previewBtn').addEventListener('click', renderCsvPreview);
+
+				document.getElementById('uploadBtn').addEventListener('click', function () {
+					if (!csvData.length) {
+						alert('Please select a CSV file and preview it first');
+						return;
+					}
+					const results = JSON.parse(localStorage.getItem('lms_results') || '{}');
+					let uploaded = 0;
+					csvData.forEach(row => {
+						results[row.username] = results[row.username] || {};
+						results[row.username][row.examId] = results[row.username][row.examId] || {};
+						results[row.username][row.examId].grade = row.grade;
+						results[row.username][row.examId].gradedAt = Date.now();
+						uploaded++;
+					});
+					localStorage.setItem('lms_results', JSON.stringify(results));
+					alert(`✓ Successfully uploaded grades for ${uploaded} record${uploaded !== 1 ? 's' : ''}`);
+					csvData = [];
+					renderManageGrades();
+				});
+
+				document.getElementById('backToBulk').addEventListener('click', renderManageGrades);
+			}
+
+			// Logout button
+			const logoutBtn = document.getElementById('logoutTopBtn');
+			if (logoutBtn) {
+				logoutBtn.addEventListener('click', function (e) {
+					e.preventDefault();
+					window.lmsAuth && window.lmsAuth.logout && window.lmsAuth.logout();
+				});
+			}
+
+			// Default view on load - show exam selection for grading
+			renderManageGrades();
+		</script>
+	</body>
+</html>
